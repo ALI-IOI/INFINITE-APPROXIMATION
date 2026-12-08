@@ -131,8 +131,6 @@ std::string runSimulation(const Inputs& in) {
         out += "]}";
         out += ",\"view\":[" + jsonNumber(s.view.xmin) + "," + jsonNumber(s.view.xmax) + "," + jsonNumber(s.view.ymin) +
                "," + jsonNumber(s.view.ymax) + "]";
-        out += ",\"view\":[" + jsonNumber(s.view.xmin) + "," + jsonNumber(s.view.xmax) + "," + jsonNumber(s.view.ymin) +
-               "," + jsonNumber(s.view.ymax) + "]";
         out += ",\"area\":[" + jsonNumber(area.xmin) + "," + jsonNumber(area.xmax) + "," + jsonNumber(area.ymin) +
                "," + jsonNumber(area.ymax) + "]";
         out += ",\"ms\":" + jsonNumber(ms) + "}";
