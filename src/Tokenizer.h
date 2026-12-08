@@ -3,7 +3,7 @@
 // "y = 2cx^2"  ->  [y] [=] [2] [*] [c] [*] [x] [^] [2]
 //
 // The scanner is a small finite automaton (DFA) with the states
-// START, INTEGER, FRACTION and WORD (see Tokenizer.cpp).
+// START, INTEGER, FRACTION, EXPONENT and WORD (see Tokenizer.cpp).
 #pragma once
 #include <stdexcept>
 #include <string>
@@ -27,6 +27,10 @@ class InputError : public std::runtime_error {
 public:
     explicit InputError(const std::string& msg) : std::runtime_error(msg) {}
 };
+
+// Longest text accepted in one input box. Longer input is refused before any
+// work is done, so a pasted wall of text cannot freeze the page.
+constexpr size_t kMaxInputLength = 300;
 
 class Tokenizer {
 public:
