@@ -152,6 +152,11 @@ int main() {
         check(n == 1, "the JSON has exactly one \"view\" key", "found " + std::to_string(n));
     }
 
+    // ---- errors in the equation say so, so the page can show them under the equation box ----
+    check(field(runSimulation(base("explicit", "y = c/0")), "field") == "\"equation\"", "equation errors carry field: equation");
+    check(field(runSimulation(Inputs{"explicit", "y = cx^2", "c", "1 to 3", "5", "abc", "5", "-4", "4", "12"}), "field") == "",
+          "errors in other boxes carry no field");
+
     std::cout << "\n" << checks - failures << " of " << checks << " checks passed\n";
     std::cout << (failures ? std::to_string(failures) + " FAILURE(S)" : std::string("ALL TESTS PASSED")) << "\n";
     return failures ? 1 : 0;
