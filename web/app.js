@@ -24,9 +24,13 @@
   // ---------- the C++ engine in a Web Worker, with a time limit ----------
   var TIMEOUT_MS = 4000;
   var TOO_LONG = "The calculation took longer than 4 seconds, so it was stopped. Try a simpler equation, fewer curves or a smaller view.";
-  var worker = null, workerReady = false, pending = {}, nextId = 1;
+  var worker = null, workerReady = false, workerLive = false, pending = {}, nextId = 1;
+  // The 4 s clock for a call starts only once the current worker has loaded the engine,
+  // so a restart's load time never counts against the next calculation.
+  function arm(id) { if (pending[id] && !pending[id].timer) pending[id].timer = setTimeout(restartWorker, TIMEOUT_MS); }
   function fail(msg) { var el = $("loading"); el.hidden = false; el.textContent = msg; }
   function startWorker() {
+    workerLive = false;
     try {
       worker = new Worker("web/worker.js");
     } catch (e) {   // e.g. the page was opened as a file: browsers do not start workers from disk
@@ -35,7 +39,7 @@
     }
     worker.onmessage = function (e) {
       var m = e.data;
-      if (m.ready) { if (!workerReady) { workerReady = true; engineReady(); } return; }
+      if (m.ready) { workerLive = true; Object.keys(pending).forEach(arm); if (!workerReady) { workerReady = true; engineReady(); } return; }
       if (m.failed) { fail("The C++ engine could not start. Please reload the page or update the browser."); return; }
       var p = pending[m.id];
       if (!p) return;
@@ -64,7 +68,8 @@
                 v ? s(v[2]) : inp.ymin, v ? s(v[3]) : inp.ymax, s(inp.traj), aspect()];
     return new Promise(function (resolve) {
       var id = nextId++;
-      pending[id] = { resolve: resolve, timer: setTimeout(restartWorker, TIMEOUT_MS) };
+      pending[id] = { resolve: resolve, timer: null };
+      if (workerLive) arm(id);
       worker.postMessage({ id: id, args: args });
     });
   }
