@@ -1,6 +1,7 @@
 // Parser.cpp - shunting-yard algorithm that builds the expression tree.
 #include "Parser.h"
 
+#include <algorithm>
 #include <stack>
 
 namespace ot {
@@ -30,24 +31,44 @@ char closing(char open) { return open == '(' ? ')' : open == '[' ? ']' : '}'; }
 
 std::string at(int pos) { return " at position " + std::to_string(pos); }
 
+// One entry of the operand stack: a finished sub-tree and its depth.
+struct Val {
+    Ptr p;
+    int depth;
+};
+
+// Refuses trees deeper than kMaxTreeDepth, so later recursive steps
+// (derivatives, printing, evaluation) never run out of stack.
+int deeper(int depth, int pos) {
+    if (depth > kMaxTreeDepth)
+        throw InputError("The expression is nested too deeply" + at(pos) + " (more than " +
+                         std::to_string(kMaxTreeDepth) + " levels of functions, powers or operators inside each other).");
+    return depth;
+}
+
 // Pops one operator and combines the operands on top of the operand stack.
-void applyOp(const OpEntry& e, std::stack<Ptr>& vals) {
+void applyOp(const OpEntry& e, std::stack<Val>& vals) {
     if (e.op == 'n') {
         if (vals.empty()) throw InputError("The minus sign" + at(e.pos) + " has nothing after it.");
-        Ptr a = vals.top(); vals.pop();
-        vals.push(E::neg(a));
+        Val a = vals.top(); vals.pop();
+        vals.push({E::neg(a.p), deeper(a.depth + 1, e.pos)});
         return;
     }
     if (vals.size() < 2)
         throw InputError(std::string("The operator '") + e.op + "'" + at(e.pos) + " is missing a number or variable.");
-    Ptr b = vals.top(); vals.pop();
-    Ptr a = vals.top(); vals.pop();
+    Val b = vals.top(); vals.pop();
+    Val a = vals.top(); vals.pop();
+    int depth = deeper(std::max(a.depth, b.depth) + 1, e.pos);
     switch (e.op) {
-        case '+': vals.push(E::add(a, b)); break;
-        case '-': vals.push(E::sub(a, b)); break;
-        case '*': vals.push(E::mul(a, b)); break;
-        case '/': vals.push(E::div(a, b)); break;
-        case '^': vals.push(E::pow(a, b)); break;
+        case '+': vals.push({E::add(a.p, b.p), depth}); break;
+        case '-': vals.push({E::sub(a.p, b.p), depth}); break;
+        case '*': vals.push({E::mul(a.p, b.p), depth}); break;
+        case '/':
+            // b is already folded, so c/0, c/(2 - 2) and c/sin(0) all arrive here as the number 0
+            if (E::isNum(b.p, 0)) throw InputError("Division by zero" + at(e.pos) + ".");
+            vals.push({E::div(a.p, b.p), depth});
+            break;
+        case '^': vals.push({E::pow(a.p, b.p), depth}); break;
     }
 }
 
@@ -55,22 +76,22 @@ void applyOp(const OpEntry& e, std::stack<Ptr>& vals) {
 
 Ptr Parser::build(const std::vector<Token>& toks, size_t from, size_t to) const {
     std::stack<OpEntry> ops;
-    std::stack<Ptr> vals;
+    std::stack<Val> vals;
     bool expectOperand = true;  // true when the next token must start a value
 
     for (size_t i = from; i < to; ++i) {
         const Token& t = toks[i];
         switch (t.type) {
             case TokType::Number:
-                vals.push(E::num(t.value));
+                vals.push({E::num(t.value), 1});
                 expectOperand = false;
                 break;
             case TokType::Const:
-                vals.push(std::make_shared<Num>(t.value, t.text));
+                vals.push({std::make_shared<Num>(t.value, t.text), 1});
                 expectOperand = false;
                 break;
             case TokType::Var:
-                vals.push(E::var(t.varIndex, t.text));
+                vals.push({E::var(t.varIndex, t.text), 1});
                 expectOperand = false;
                 break;
             case TokType::Func:
@@ -97,8 +118,8 @@ Ptr Parser::build(const std::vector<Token>& toks, size_t from, size_t to) const 
                                      " is closed by '" + t.text + "'" + at(t.pos) + ".");
                 ops.pop();  // remove "("
                 if (!ops.empty() && ops.top().op == 'f') {  // bracket belonged to a function
-                    Ptr a = vals.top(); vals.pop();
-                    vals.push(E::func(ops.top().func, a));
+                    Val a = vals.top(); vals.pop();
+                    vals.push({E::func(ops.top().func, a.p), deeper(a.depth + 1, ops.top().pos)});
                     ops.pop();
                 }
                 expectOperand = false;
@@ -137,7 +158,7 @@ Ptr Parser::build(const std::vector<Token>& toks, size_t from, size_t to) const 
         applyOp(ops.top(), vals);
         ops.pop();
     }
-    return vals.top();
+    return vals.top().p;
 }
 
 Ptr Parser::parseExpression(const std::string& text) const {

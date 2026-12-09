@@ -13,6 +13,9 @@
 
 namespace ot {
 
+// Deepest expression tree accepted (each function, power or operator inside another adds a level).
+constexpr int kMaxTreeDepth = 64;
+
 struct Equation {
     Ptr lhs, rhs;          // left and right side of "="
     bool hasEquals = false;

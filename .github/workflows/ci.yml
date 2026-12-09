@@ -1,0 +1,43 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  native-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and run the native tests (g++)
+        run: ./build_native_tests.sh
+
+  wasm-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: 7.0.0
+      - name: Build the WebAssembly engine
+        run: ./build.sh
+      # A Linux build is not byte-identical to the Windows build that is committed,
+      # so a difference is reported as a warning; the build itself must still succeed.
+      - name: Compare with the committed engine
+        run: |
+          if ! git diff --exit-code --stat -- web/ortho.js web/ortho.wasm; then
+            echo "::warning::web/ortho.js or web/ortho.wasm differ from this Linux build. If you changed src/, run ./build.sh and commit the result."
+          fi
+
+  html-validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Validate index.html
+        run: npx -y html-validate index.html

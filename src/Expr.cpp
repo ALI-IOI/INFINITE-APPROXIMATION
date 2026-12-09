@@ -4,7 +4,16 @@
 #include <cmath>
 #include <cstdio>
 
+#include "Tokenizer.h"  // InputError
+
 namespace ot {
+
+long sizeOf(long children) {
+    if (children + 1 > kMaxExprNodes)
+        throw InputError("The expression became too large to work with (more than " + std::to_string(kMaxExprNodes) +
+                         " parts while differentiating or simplifying). Please try a simpler equation.");
+    return children + 1;
+}
 
 // ======================================================================
 //  Number formatting

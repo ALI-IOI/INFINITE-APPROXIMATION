@@ -103,8 +103,9 @@ std::string ClosedFormSolver::niceForm(const Ptr& G) const {
         double e = -b / a;
         std::string ex = formatNumber(e);
         if (ex.find('/') != std::string::npos || e < 0) ex = "(" + ex + ")";
-        return G->str() + " = K   ⇒   y = k" + (e == 1 ? std::string("x") : "x^" + ex) + "   (k = ±e^(K/" +
-               formatNumber(a) + "), any constant)";
+        std::string power = a == 1 ? "K" : a == -1 ? "(-K)" : "(K/" + formatNumber(a) + ")";
+        return G->str() + " = K   ⇒   y = k" + (e == 1 ? std::string("x") : "x^" + ex) + "   (k = ±e^" + power +
+               ", any constant)";
     }
 
     // Case 2: clear fractions, x-terms first, first coefficient positive.

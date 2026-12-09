@@ -9,7 +9,8 @@ namespace ot {
 // Runs the whole pipeline and returns the result as JSON text:
 //   { "ok": true, "steps": [...], "family": [...], "ortho": [...], "check": {...} }
 // or
-//   { "ok": false, "error": "Invalid information: ..." }
+//   { "ok": false, "error": "Invalid information: ...", "field": "equation" }
+// ("field" is present only when the problem is in the equation box)
 std::string runSimulation(const Inputs& in);
 
 }  // namespace ot

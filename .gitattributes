@@ -1,3 +1,6 @@
 * text=auto
 *.sh text eol=lf
 *.docx binary
+*.wasm binary
+*.woff2 binary
+*.png binary

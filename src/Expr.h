@@ -39,8 +39,17 @@ enum Prec { P_ADD = 1, P_MUL = 2, P_NEG = 3, P_POW = 4, P_ATOM = 5 };
 class Node;
 using Ptr = std::shared_ptr<const Node>;  // nodes are shared and never changed
 
+// Largest tree accepted, counting shared sub-trees every time they appear
+// (that is what printing and evaluating cost). Derivatives of towers such as
+// x^x^x^x grow exponentially; this stops them early with a clear message.
+constexpr long kMaxExprNodes = 1000;  // the largest seen in ordinary families is about 500
+
+// Size of a new node with the given children; throws InputError when too large.
+long sizeOf(long children);
+
 class Node {
 public:
+    long nodes = 1;  // number of nodes in this tree, shared sub-trees counted every time
     virtual ~Node() = default;
     virtual Kind kind() const = 0;
     virtual double eval(const Env& env) const = 0;   // numeric value
@@ -84,7 +93,7 @@ public:
 class Neg : public Node {
 public:
     Ptr a;
-    explicit Neg(Ptr x) : a(std::move(x)) {}
+    explicit Neg(Ptr x) : a(std::move(x)) { nodes = sizeOf(a->nodes); }
     Kind kind() const override { return Kind::Neg; }
     double eval(const Env& env) const override { return -a->eval(env); }
     Ptr derive(int var) const override;
@@ -98,7 +107,7 @@ public:
 class Binary : public Node {
 public:
     Ptr l, r;
-    Binary(Ptr a, Ptr b) : l(std::move(a)), r(std::move(b)) {}
+    Binary(Ptr a, Ptr b) : l(std::move(a)), r(std::move(b)) { nodes = sizeOf(l->nodes + r->nodes); }
     bool dependsOn(int var) const override { return l->dependsOn(var) || r->dependsOn(var); }
     std::string str() const override;
 protected:
@@ -172,7 +181,7 @@ class Func : public Node {
 public:
     std::string name;
     Ptr a;
-    Func(std::string n, Ptr x) : name(std::move(n)), a(std::move(x)) {}
+    Func(std::string n, Ptr x) : name(std::move(n)), a(std::move(x)) { nodes = sizeOf(a->nodes); }
     Kind kind() const override { return Kind::Func; }
     double eval(const Env& env) const override;
     Ptr derive(int var) const override;

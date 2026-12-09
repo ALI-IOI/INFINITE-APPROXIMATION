@@ -63,8 +63,10 @@ std::string jsonSteps(const std::vector<Step>& steps) {
     }
     return s + "]";
 }
-std::string errorJson(const std::string& msg) {
-    return "{\"ok\":false,\"error\":" + jsonString("Invalid information: " + msg) + "}";
+// field: the input box the problem is in ("equation"), or empty when it is not one box.
+std::string errorJson(const std::string& msg, const std::string& field) {
+    return "{\"ok\":false,\"error\":" + jsonString("Invalid information: " + msg) +
+           (field.empty() ? "" : ",\"field\":" + jsonString(field)) + "}";
 }
 
 int pointsInside(const std::vector<Polyline>& curves, const Box& b) {
@@ -78,16 +80,19 @@ int pointsInside(const std::vector<Polyline>& curves, const Box& b) {
 
 std::string runSimulation(const Inputs& in) {
     auto t0 = std::chrono::steady_clock::now();
+    std::string field;  // set while a step works on one input box only
     try {
         // 1. Check all boxes
         Settings s = Validator::check(in);
 
         // 2. Parse the equation into a tree
+        field = "equation";
         Equation eq = Parser(s.param).parseEquation(in.equation);
 
         // 3. Differentiate, eliminate c, build the orthogonal equation
         FamilyAnalyzer fa(eq, s.isExplicit, s.param);
         Ptr rhs = s.isExplicit ? (eq.hasEquals ? eq.rhs : eq.lhs) : nullptr;
+        field.clear();  // from here on, problems depend on the values and the view as well
 
         // 4. Curves (computed in an area twice the view so panning shows more)
         Box area = s.view.expanded(0.5);
@@ -131,16 +136,14 @@ std::string runSimulation(const Inputs& in) {
         out += "]}";
         out += ",\"view\":[" + jsonNumber(s.view.xmin) + "," + jsonNumber(s.view.xmax) + "," + jsonNumber(s.view.ymin) +
                "," + jsonNumber(s.view.ymax) + "]";
-        out += ",\"view\":[" + jsonNumber(s.view.xmin) + "," + jsonNumber(s.view.xmax) + "," + jsonNumber(s.view.ymin) +
-               "," + jsonNumber(s.view.ymax) + "]";
         out += ",\"area\":[" + jsonNumber(area.xmin) + "," + jsonNumber(area.xmax) + "," + jsonNumber(area.ymin) +
                "," + jsonNumber(area.ymax) + "]";
         out += ",\"ms\":" + jsonNumber(ms) + "}";
         return out;
     } catch (const InputError& e) {
-        return errorJson(e.what());
+        return errorJson(e.what(), field);
     } catch (const std::exception& e) {
-        return errorJson(std::string("unexpected problem: ") + e.what());
+        return errorJson(std::string("unexpected problem: ") + e.what(), "");
     }
 }
 

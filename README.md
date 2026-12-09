@@ -1,10 +1,17 @@
 # INFINITE-APPROXIMATION
 
+![The family y = c x² in teal and its orthogonal trajectories, a set of ellipses, with the input form on the right](web/og-image.png)
+
 **Type a family of curves and see its orthogonal trajectories.**
+
+**Live site:** https://ali-ioi.github.io/INFINITE-APPROXIMATION/
+**New here? Read [INSTRUCTIONS.md](INSTRUCTIONS.md).** How the code works: [docs/Code-Walkthrough.md](docs/Code-Walkthrough.md).
+
+## Features
 
 You type a one-parameter family of curves, such as `y = c x^2`, and the tool:
 
-1. checks that the input is a real family of curves (or shows *"Invalid information: …"*),
+1. checks that the input is a real family of curves (or shows *"Invalid information: …"* under the box, with the position of the problem),
 2. differentiates the family, eliminates `c` and gets the family's differential equation,
 3. replaces dy/dx by −1/(dy/dx) to get the orthogonal differential equation,
 4. solves it in closed form when the equation is separable (and checks the answer), or numerically with RK4,
@@ -12,25 +19,28 @@ You type a one-parameter family of curves, such as `y = c x^2`, and the tool:
    (symmetric families get symmetric trajectories, and closed trajectories such as ellipses are drawn whole),
 6. measures the angle at every crossing to confirm the curves are perpendicular.
 
-**All the mathematics is C++** (folder `src/`), compiled to WebAssembly. JavaScript in
-`web/page.html` (built into `index.html`) only reads the input boxes, calls the C++ function `simulate()` and draws
-the returned points on a canvas. A browser cannot draw on the screen or read input boxes from
-WebAssembly alone, so this small amount of JavaScript is the minimum needed.
+Also: a **Copy link** button (the inputs are kept in the address, so the link opens the same graph),
+**Download PNG** and **Download SVG**, light and dark themes, and numbers in scientific notation (`1e-3`).
 
----
-
-**Live site:** https://ali-ioi.github.io/INFINITE-APPROXIMATION/
-**New here? Read [INSTRUCTIONS.md](INSTRUCTIONS.md).**
+**All the mathematics is C++** (folder `src/`), compiled to WebAssembly (`web/ortho.wasm`). It runs in a
+Web Worker, so the page stays responsive; a calculation that takes more than 4 seconds is stopped with a message.
+JavaScript (`web/app.js`) only reads the input boxes, sends them to the engine and draws the returned points on a canvas.
 
 ## Folder structure
 
 ```
-index.html          the whole website in ONE file (page + JavaScript glue + WebAssembly).
-                    GitHub Pages serves it; it also works offline by double-click.
+index.html          the page (GitHub Pages serves it from the repository root)
+web/app.js          page script: form, worker calls, drawing, link and downloads
+web/app.css         page layout on top of the shared design system
+web/worker.js       Web Worker that loads the engine and calls simulate()
+web/ortho.js        Emscripten loader      } built by build.sh, committed
+web/ortho.wasm      the C++ engine          }
+web/ds/             Rihito design system (rihito.css + self-hosted fonts, SIL OFL), synced from ALI-IOI.github.io/ds
+web/og-image.png    preview image for links (a screenshot of the app)
 src/                C++ source (all the logic)
-  Tokenizer.*         scanner (a small DFA): text -> tokens
-  Parser.*            shunting-yard algorithm with two stacks: tokens -> expression tree
-  Expr.*              expression tree: Node base class + Num, Var, Neg, Add, Sub, Mul, Div, Pow, Func
+  Tokenizer.*         scanner (a small DFA): text -> tokens; 300-character limit
+  Parser.*            shunting-yard algorithm with two stacks: tokens -> expression tree; depth limit 64
+  Expr.*              expression tree: Node base class + Num, Var, Neg, Add, Sub, Mul, Div, Pow, Func; size limit 1000
   Simplifier.*        tidies expressions (sum of terms, merges powers) so results read like a textbook
   Differentiator.h    partial derivatives (rules live in each node's derive())
   FamilyAnalyzer.*    F(x,y,c), eliminate c, family DE, orthogonal DE
@@ -39,54 +49,55 @@ src/                C++ source (all the logic)
   Validator.*         checks every input box
   Api.*               simulate(): runs everything and returns JSON to the page
   Types.h             small shared types (Box, Polyline, Step)
-web/page.html       page layout + minimal JavaScript (the source of index.html)
-tests/test_main.cpp native test program (examples + invalid inputs); tests/test_output.txt = last run
-docs/Code-Walkthrough.docx   plain-English explanation of every file and function
-build.sh            builds index.html with Emscripten
+tests/test_main.cpp native tests (assertions): examples, invalid and hostile inputs
+docs/Code-Walkthrough.md  plain-English explanation of every file and function
+build.sh            builds web/ortho.js and web/ortho.wasm with Emscripten
 build_native_tests.sh  builds and runs the tests with g++
-tools/make_single_file.py  build helper that puts the JavaScript and WebAssembly inside the HTML
+.github/workflows/ci.yml  native tests, Emscripten build (must match the committed files), html-validate
 ```
 
 ## Use it
 
 - **Online:** https://ali-ioi.github.io/INFINITE-APPROXIMATION/
-- **Offline:** **Code → Download ZIP**, unzip, double-click `index.html`. No internet needed
-  (only the web fonts fall back to the system fonts).
+- **On your own computer:** the engine runs in a Web Worker, which browsers do not start from a file opened by
+  double-click. Download the repository and serve the folder, for example `python -m http.server 8000`,
+  then open http://localhost:8000/.
 
-Works on Windows, macOS, Linux, Android, iPhone/iPad and ChromeOS in a current browser:
-Chrome/Edge 85+, Firefox 79+, Safari 15+, Samsung Internet. Mouse wheel / pinch to zoom, drag to move.
+Works in current Chrome/Edge, Firefox and Safari (15+) on desktop and mobile. Mouse wheel / pinch to zoom, drag to move.
 
 ## Build
 
-1. Install Emscripten (once):
+1. Install Emscripten 7.0.0 (once):
    ```bash
    git clone https://github.com/emscripten-core/emsdk.git
    cd emsdk
-   ./emsdk install latest
-   ./emsdk activate latest
+   ./emsdk install 7.0.0
+   ./emsdk activate 7.0.0
    source ./emsdk_env.sh        # on Windows: emsdk_env.bat
    ```
-2. Build: `./build.sh` → writes `index.html`.
-3. Test (needs only g++): `./build_native_tests.sh`.
+2. Build: `./build.sh` → writes `web/ortho.js` and `web/ortho.wasm`. Commit both; CI checks that they match a fresh build.
+3. Test (needs only g++): `./build_native_tests.sh`. It prints PASS or FAIL for every check and exits with 1 on a failure.
    On Windows, run the scripts in Git Bash or WSL.
 
 ## Publish on GitHub Pages
 
-**Settings → Pages → Deploy from a branch → `main` / `/ (root)` → Save.** After about a minute the
-site is live at `https://<username>.github.io/<repository>/`.
+**Settings → Pages → Deploy from a branch → `main` / `/ (root)` → Save.** All paths in the page are relative,
+so it works at `https://<username>.github.io/<repository>/`.
 
 ## Input format
 
 | Box | Example | Notes |
 |---|---|---|
 | Type | Explicit / Implicit | explicit: `y = f(x, c)`; implicit: `F(x, y, c) = G(x, y, c)` |
-| Equation | `y = c x^2`, `x^2 + y^2 = c`, `xy = c` | `^` power, `2x` = 2·x, functions `sin cos tan exp ln sqrt abs asin acos atan sinh cosh tanh`, constants `pi`, `e`. `log` means natural log. |
+| Equation | `y = c x^2`, `x^2 + y^2 = c`, `xy = c` | `^` power, `2x` = 2·x, `1e-3` = 0.001, functions `sin cos tan exp ln sqrt abs asin acos atan sinh cosh tanh`, constants `pi`, `e`. `log` means natural log. At most 300 characters. |
 | Parameter | `c` | one letter, not x, y or e |
 | Values | `-3 to 3` or `1, 2, 4` | a range uses "Number of curves" |
 | View | x from −5 to 5, y from −4 to 4 | scales are kept equal; the shorter side is widened |
 | Orthogonal curves | 12 | 1–60 |
 
-## Test results (from `tests/test_output.txt`)
+## Test results
+
+Values from the engine for the standard examples (view x −5…5, y −4…4):
 
 | Family | Closed form found by the program | Crossings checked | Largest abs(cos θ) |
 |---|---|---|---|
@@ -104,8 +115,9 @@ points, at the crossing itself) and the exact tangent of the family curve. 0 wou
 check skips crossings at singular points. These are points where every curve of the family
 meets, such as the origin for y = c x², or points where the slope is undefined.
 
-All 15 invalid-input tests show a clear message, for example:
-`Invalid information: Unbalanced brackets: '(' at position 1 is never closed.` (the recorded case in `tests/test_output.txt`; the same message reports the position of any unclosed bracket)
+The test program (48 checks) also covers 17 invalid inputs, each with a clear message such as
+`Invalid information: Division by zero at position 6.` for `y = c/0`, and hostile inputs (an 805-character
+input, 200 and 20,000 nested `sin`, towers of `^x`), which are refused with a message in milliseconds.
 
 ## Limits (stated honestly)
 
@@ -113,4 +125,11 @@ All 15 invalid-input tests show a clear message, for example:
   integrals (powers, 1/x, eˣ, sin, cos, linear arguments). Every closed form is checked by
   differentiating it again at 80 points. Other equations are solved and drawn with RK4 only.
 - When c enters non-linearly and cannot be isolated, c is found at each point with Newton's method.
+- Very complicated equations that stay inside the limits can still be slow (for example 30 nested `sin`
+  with 40 curves); in the browser they are stopped after 4 seconds.
 - Polar families (r, θ) are not supported. Type them in x and y instead.
+
+## Licence
+
+MIT, see [LICENSE](LICENSE). The fonts in `web/ds/fonts/` (Newsreader, JetBrains Mono) are under the
+SIL Open Font License 1.1 (`web/ds/fonts/OFL-*.txt`).

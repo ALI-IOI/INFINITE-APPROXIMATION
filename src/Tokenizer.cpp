@@ -3,6 +3,7 @@
 
 #include <cctype>
 #include <cmath>
+#include <cstdlib>
 
 #ifndef M_PI  // not in standard C++ (MinGW with -std=c++17 leaves them out)
 #define M_PI 3.14159265358979323846
@@ -42,20 +43,30 @@ std::string Tokenizer::normalize(const std::string& s) {
 //   START    : between tokens
 //   INTEGER  : inside the digits of a number   (12)
 //   FRACTION : after the decimal point          (12.5)
+//   EXPONENT : after e or E in a number         (1e-12, 2.5E3)
 //   WORD     : inside a run of letters          (sin, cx, pi)
+// A number followed by e or E is scientific notation only when digits follow
+// (an optional sign in between); otherwise e is Euler's number (3e, 2e^x).
 // ----------------------------------------------------------------------
 std::vector<Token> Tokenizer::tokenize(const std::string& raw) const {
+    if (raw.size() > kMaxInputLength)
+        throw InputError("The input is too long: " + std::to_string(raw.size()) + " characters, but at most " +
+                         std::to_string(kMaxInputLength) + " are allowed (the extra text starts at position " +
+                         std::to_string(kMaxInputLength + 1) + ").");
     const std::string s = normalize(raw);
-    enum State { START, INTEGER, FRACTION, WORD };
+    enum State { START, INTEGER, FRACTION, EXPONENT, WORD };
     State state = START;
     std::vector<Token> toks;
     std::string buf;
     int bufStart = 0;
 
     auto flush = [&]() {  // finish the token stored in buf
-        if (state == INTEGER || state == FRACTION) {
+        if (state == INTEGER || state == FRACTION || state == EXPONENT) {
             if (buf == ".") throw InputError("A lone '.' at position " + std::to_string(bufStart) + " is not a number.");
-            Token t{TokType::Number, buf, std::stod(buf), -1, bufStart};
+            double v = std::strtod(buf.c_str(), nullptr);
+            if (!std::isfinite(v))
+                throw InputError("The number at position " + std::to_string(bufStart) + " is too large.");
+            Token t{TokType::Number, buf, v, -1, bufStart};
             toks.push_back(t);
         } else if (state == WORD) {
             splitWord(buf, bufStart, toks);
@@ -76,6 +87,17 @@ std::vector<Token> Tokenizer::tokenize(const std::string& raw) const {
         if (state == FRACTION && digit) { buf += ch; continue; }
         if (state == FRACTION && ch == '.')
             throw InputError("The number at position " + std::to_string(bufStart) + " has two decimal points.");
+        if ((state == INTEGER || state == FRACTION) && buf != "." && (ch == 'e' || ch == 'E')) {
+            size_t j = i + 1;
+            if (j < s.size() && (s[j] == '+' || s[j] == '-')) ++j;
+            if (j < s.size() && std::isdigit(static_cast<unsigned char>(s[j]))) {
+                buf.append(s, i, j - i);
+                i = j - 1;
+                state = EXPONENT;
+                continue;
+            }
+        }
+        if (state == EXPONENT && digit) { buf += ch; continue; }
         if (state == WORD && letter) { buf += ch; continue; }
 
         flush();  // any other character ends the current token
