@@ -145,6 +145,7 @@ body.r {
 .r-input[aria-invalid="true"] { border-color: var(--r-vermilion); }
 .r-error { color: var(--r-vermilion); font-size: var(--r-step--1); }
 :root[data-theme="dark"] .r-error { color: var(--r-ember); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .r-error { color: var(--r-ember); } }
 
 .r-card {
   background: var(--r-surface); border: 1px solid var(--r-hairline); border-radius: var(--r-radius-l);
