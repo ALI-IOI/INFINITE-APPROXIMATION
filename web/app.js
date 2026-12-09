@@ -306,13 +306,17 @@
     pretty($("lg-ort-eq"), r.closedForm ? r.closedForm.split("⇒").pop().replace(/\(k = .*\)/, "").trim() : "(RK4, numerical)");
     cv.setAttribute("aria-label", "Graph of the family " + $("lg-fam-eq").textContent + " and its orthogonal trajectories " + $("lg-ort-eq").textContent);
     var ol = $("steps"); ol.textContent = "";
+    var jobs = [];   // math to typeset with KaTeX once it has loaded; the plain text shows until then (and stays if KaTeX cannot load)
     r.steps.forEach(function (st) {
       var li = document.createElement("li");
       var t = document.createElement("span"); t.className = "t"; t.textContent = st.title;
       var m = document.createElement("span"); m.className = "m"; pretty(m, st.math);
       li.appendChild(t); li.appendChild(m); ol.appendChild(li);
+      if (st.tex) jobs.push({ el: m, tex: st.tex, say: st.say });
     });
     showCheck(r);
+    jobs = jobs.concat(showVerification(r));
+    typesetAll(jobs, r);
     ["copy-link", "save-png", "save-svg"].forEach(function (id) { $(id).disabled = false; });
     if (animate) { progress = 0; animStart = performance.now(); requestAnimationFrame(tick); }
     else draw();
@@ -328,6 +332,70 @@
     t(" (smallest angle " + Number(c.minAngleDeg).toFixed(2) + "°), average |cos θ| = " + Number(c.meanAbsCos).toPrecision(2) +
       (c.skipped ? ". Skipped " + c.skipped + " crossings at singular points or sharp bends." : ".") +
       " Computed in " + Math.round(r.ms) + " ms.");
+  }
+
+  // ---------- verification by substitution (the numbers and the LaTeX come from C++) ----------
+  function showVerification(r) {
+    var v = r.verification, el = $("verify"), jobs = [];
+    el.textContent = "";
+    el.hidden = !v;
+    if (!v) return jobs;
+    function node(tag, text, cls) { var x = document.createElement(tag); if (cls) x.className = cls; x.textContent = text; return x; }
+    var head = node("b", "Verification by substitution (C++): ");
+    var body = document.createElement("span");
+    if (v.method === "symbolic") {
+      head.appendChild(document.createTextNode(v.holds ? "exact" : "not confirmed"));
+      body.appendChild(document.createTextNode(" The slope of the family times the slope of the trajectories simplifies to " + v.product +
+        ", using the trajectory slope from " + v.against + ": "));
+      var eq = node("span", "(" + v.familySlope + ")·(" + v.trajectorySlope + ") = " + v.product, "veq");
+      body.appendChild(eq);
+      jobs.push({ el: eq, tex: v.equationTex, say: v.say });
+    } else if (v.method === "numeric") {
+      head.appendChild(document.createTextNode(v.holds ? "numerical" : "not confirmed"));
+      body.appendChild(document.createTextNode(" At " + v.samples + " points along the trajectories the slope of the family times the slope of the trajectory " +
+        (v.samples ? "differs from −1 by at most " + Number(v.maxDeviation).toPrecision(2) + " (accepted: under " + v.tolerance + "). " : "could not be computed. ") +
+        (v.skippedSamples ? v.skippedSamples + " points were skipped where a slope is steeper than 5. " : "") + v.note));
+    } else {
+      head.appendChild(document.createTextNode("by direction"));
+      body.appendChild(document.createTextNode(" " + v.note));
+    }
+    el.appendChild(head); el.appendChild(body);
+    return jobs;
+  }
+
+  // ---------- KaTeX: loaded only when there is math to show, so the first paint stays light ----------
+  var katexPromise = null;
+  function loadKatex() {
+    if (window.katex) return Promise.resolve(window.katex);
+    if (!katexPromise) katexPromise = new Promise(function (resolve) {
+      var link = document.createElement("link");
+      link.rel = "stylesheet"; link.href = "web/vendor/katex/katex.min.css";
+      document.head.appendChild(link);
+      var sc = document.createElement("script");
+      sc.src = "web/vendor/katex/katex.min.js";
+      sc.onload = function () { resolve(window.katex || null); };
+      sc.onerror = function () { katexPromise = null; resolve(null); };
+      document.head.appendChild(sc);
+    });
+    return katexPromise;
+  }
+  // Replaces the plain text in job.el by KaTeX output (HTML for the eyes, MathML for assistive technology)
+  // plus a hidden plain-English reading written by the engine.
+  function typesetAll(jobs, forResult) {
+    if (!jobs.length) return;
+    loadKatex().then(function (katex) {
+      if (!katex || data !== forResult) return;   // KaTeX did not load: the plain text stays; or a newer result replaced this one
+      jobs.forEach(function (j) {
+        var span = document.createElement("span"); span.className = "tex";
+        try { katex.render(j.tex, span, { throwOnError: false, output: "htmlAndMathml" }); } catch (e) { return; }
+        var say = document.createElement("span"); say.className = "r-sr"; say.textContent = j.say;
+        j.el.textContent = "";
+        j.el.appendChild(say); j.el.appendChild(span);
+        if (span.scrollWidth > span.clientWidth + 1) {   // a long formula scrolls sideways: let the keyboard reach it
+          span.tabIndex = 0; span.setAttribute("role", "group"); span.setAttribute("aria-label", "Formula, scrolls sideways");
+        }
+      });
+    });
   }
 
   // ---------- animation ----------

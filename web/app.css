@@ -69,8 +69,12 @@ canvas.drag { cursor: grabbing; }
 .loading { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: var(--r-4);
   text-align: center; color: var(--label); }
 .loading[hidden] { display: none; }
-.check { margin: 0; font-size: var(--r-step--1); color: var(--r-muted); flex: 1 1 22rem; }
-.check b { color: var(--r-text); }
+.foot-text { flex: 1 1 22rem; min-width: 0; }
+.check, .verify { margin: 0; font-size: var(--r-step--1); color: var(--r-muted); }
+.verify { margin-top: var(--r-2); }
+.check b, .verify b { color: var(--r-text); }
+.verify[hidden] { display: none; }
+.veq { display: block; margin-top: var(--r-1); }
 
 /* ---------- form ---------- */
 .panel h2, .steps h2 { font-size: var(--r-step-1); font-weight: 600; }
@@ -118,6 +122,11 @@ input[type="color"] { width: 44px; height: 44px; border: 1.5px solid var(--r-bor
 .steps li.empty::before { content: none; }
 .steps .t { font: 600 var(--r-step--1)/1.35 var(--r-mono); }
 .steps .m { font-size: 1.05rem; overflow-wrap: anywhere; }
+/* KaTeX output: one formula per step; a long one scrolls sideways inside its own box */
+.tex { display: block; overflow-x: auto; overflow-y: hidden; max-width: 100%; }
+.tex:focus-visible { outline: 2px solid var(--r-accent); outline-offset: 2px; }
+.steps .katex { font-size: 1.12em; }
+.verify .katex { font-size: 1.1em; color: var(--r-text); }
 sup { font-size: .72em; line-height: 0; }
 .about p { font-size: var(--r-step--1); color: var(--r-muted); margin: 0; }
 

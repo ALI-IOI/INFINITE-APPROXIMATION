@@ -88,6 +88,14 @@ It also refuses equations that are not families: no parameter, the parameter can
 - **ClosedFormSolver:** if the orthogonal equation is one term P(x)·Q(y) it is separable: ∫dy/Q = ∫P dx. A small table integrates powers, 1/x, e^(ax), sin and cos. The answer G(x, y) = k is then CHECKED: −Gx/Gy must equal the orthogonal slope at 80 test points, otherwise it is not shown. Logarithm answers are rewritten, e.g. ln|y| − ln|x| = K ⇒ y = kx (k = ±e^K).
 - **RK4Tracer:** classical 4th-order Runge–Kutta along the direction field: k1 = f(p), k2 = f(p + h/2·k1), k3 = f(p + h/2·k2), k4 = f(p + h·k3), p_new = p + h/6·(k1 + 2k2 + 2k3 + k4). Tracing stops when the curve leaves the area, returns to its start (closed curve), or turns sharply at a singular point.
 
+### Verifier and Reading
+
+`Verifier.cpp` multiplies the slope of the family by the slope of the trajectories and simplifies the product with the
+`Simplifier`; if it is the number -1 the check is exact. Otherwise it measures the product at sample points along the
+drawn trajectories and reports the largest deviation. `Node::tex()` (in `Expr.cpp`) writes any expression as LaTeX, every
+`Step` carries both its plain text and its LaTeX, and `Reading.cpp` turns a step into plain English for screen readers.
+The method is the standard one (see Wolfram MathWorld, Orthogonal Trajectory); the text is our own.
+
 ### CurveGenerator
 
 - **Explicit family:** sample 1000 x values and compute y; break the curve where it is undefined or jumps (asymptote).
