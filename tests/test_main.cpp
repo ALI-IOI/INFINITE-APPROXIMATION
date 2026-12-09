@@ -176,6 +176,37 @@ int main() {
     check(field(runSimulation(Inputs{"explicit", "y = cx^2", "c", "1 to 3", "5", "abc", "5", "-4", "4", "12"}), "field") == "",
           "errors in other boxes carry no field");
 
+    // ---- A1: verification by substitution (slope of the family times slope of the trajectory = -1) ----
+    {
+        struct Case { const char* name; Inputs in; const char* method; };
+        Case cases[] = {
+            {"y = c x^2", base("explicit", "y = c x^2"), "symbolic"},
+            {"x^2 + y^2 = c", base("implicit", "x^2 + y^2 = c", "1 to 16", "6"), "symbolic"},
+            {"xy = c", base("implicit", "xy = c", "-4, -2, -1, 1, 2, 4"), "symbolic"},
+            {"y = c e^x", base("explicit", "y = c e^x", "-2 to 2", "9"), "symbolic"},
+            {"y^2 = 4cx", base("implicit", "y^2 = 4cx", "-2 to 2", "8"), "symbolic"},
+            {"(x-c)^2 + y^2 = 1", base("implicit", "(x-c)^2 + y^2 = 1", "-3 to 3", "7"), "numeric"},
+            {"y = c (horizontal lines)", base("explicit", "y = c"), "axes"},
+            {"x = c (vertical lines)", base("implicit", "x = c"), "axes"},
+        };
+        for (const Case& k : cases) {
+            std::string j = runSimulation(k.in);
+            std::string method = field(j, "method");
+            check(method == std::string("\"") + k.method + "\"" && field(j, "holds") == "true",
+                  std::string("verification: ") + k.name + " is " + k.method,
+                  "method " + method + ", holds " + field(j, "holds"));
+        }
+        std::string j = runSimulation(base("explicit", "y = c x^2"));
+        check(unescape(field(j, "product")) == "-1", "verification: the symbolic product of y = c x^2 is -1", "got " + field(j, "product"));
+        check(field(j, "samples") == "0", "verification: a symbolic proof needs no sample points");
+        std::string n = runSimulation(base("implicit", "(x-c)^2 + y^2 = 1", "-3 to 3", "7"));
+        double dev = std::stod(field(n, "maxDeviation"));
+        check(std::stoi(field(n, "samples")) >= 10 && dev >= 0 && dev < 0.1,
+              "verification: numeric check of (x-c)^2 + y^2 = 1 has samples and a small reported deviation",
+              "samples " + field(n, "samples") + ", maxDeviation " + field(n, "maxDeviation"));
+        check(field(n, "skippedSamples") != "", "verification: numeric check reports how many points it skipped");
+    }
+
     // ---- A3: every step carries LaTeX (ASCII, balanced braces) and a plain-English reading ----
     {
         std::string j = runSimulation(base("explicit", "y = c x^2"));
