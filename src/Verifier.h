@@ -26,7 +26,9 @@ struct Verification {
     bool holds = false;
     std::string familySlope, trajectorySlope, product;                 // plain text ("" when not applicable)
     std::string familySlopeTex, trajectorySlopeTex, productTex;        // the same as LaTeX
-    int samples = 0;             // numeric only: points where the product was computed
+    std::string equationTex;     // symbolic only: (m_family)(m_trajectory) = product, as LaTeX
+    std::string say;             // symbolic only: the same equation in words
+    int samples = 0;            // numeric only: points where the product was computed
     int skipped = 0;             // numeric only: points left out (a slope near vertical makes the product unstable)
     double maxDeviation = NAN;   // numeric only: largest |m_family * m_trajectory + 1|
     double tolerance = NAN;      // numeric only: the deviation the engine accepts

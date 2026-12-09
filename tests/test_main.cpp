@@ -199,6 +199,10 @@ int main() {
         std::string j = runSimulation(base("explicit", "y = c x^2"));
         check(unescape(field(j, "product")) == "-1", "verification: the symbolic product of y = c x^2 is -1", "got " + field(j, "product"));
         check(field(j, "samples") == "0", "verification: a symbolic proof needs no sample points");
+        std::string eqTex = unescape(field(j, "equationTex")), eqSay = unescape(allOf(j, "say").back());
+        check(eqTex == "\\left(\\frac{2 y}{x}\\right)\\left(-\\frac{x}{2 y}\\right) = -1", "verification: the product is typeset as LaTeX", "got " + eqTex);
+        check(eqSay.find("2 y over x") != std::string::npos && eqSay.find("equals minus 1") != std::string::npos,
+              "verification: the product has a plain-English reading", "got " + eqSay);
         std::string n = runSimulation(base("implicit", "(x-c)^2 + y^2 = 1", "-3 to 3", "7"));
         double dev = std::stod(field(n, "maxDeviation"));
         check(std::stoi(field(n, "samples")) >= 10 && dev >= 0 && dev < 0.1,
@@ -210,7 +214,8 @@ int main() {
     // ---- A3: every step carries LaTeX (ASCII, balanced braces) and a plain-English reading ----
     {
         std::string j = runSimulation(base("explicit", "y = c x^2"));
-        std::vector<std::string> tex = allOf(j, "tex"), say = allOf(j, "say");
+        std::string stepsJson = j.substr(0, j.find("\"verification\""));  // the steps come before the verification
+        std::vector<std::string> tex = allOf(stepsJson, "tex"), say = allOf(stepsJson, "say");
         check(tex.size() == say.size() && tex.size() >= 5, "steps: each step has a tex and a say field",
               "tex " + std::to_string(tex.size()) + ", say " + std::to_string(say.size()));
         check(!tex.empty() && unescape(tex[0]) == "y = c x^{2}", "steps: step 1 LaTeX is y = c x^{2}", tex.empty() ? "none" : unescape(tex[0]));

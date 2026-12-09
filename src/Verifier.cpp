@@ -5,6 +5,7 @@
 #include <cmath>
 
 #include "Differentiator.h"
+#include "Reading.h"
 #include "Simplifier.h"
 
 namespace ot {
@@ -97,6 +98,8 @@ Verification verifyBySubstitution(const FamilyAnalyzer& fa, const ClosedForm& cf
             v.holds = true;
             v.product = product->str();
             v.productTex = product->tex();
+            v.equationTex = "\\left(" + v.familySlopeTex + "\\right)\\left(" + v.trajectorySlopeTex + "\\right) = " + v.productTex;
+            v.say = plainEnglish("(" + v.familySlope + ")·(" + v.trajectorySlope + ") = " + v.product);
             v.note = "Exact: the two slopes were multiplied and simplified to " + v.product + " with no sample points.";
             return v;
         }

@@ -74,7 +74,8 @@ std::string jsonVerification(const Verification& v) {
            ",\"holds\":" + (v.holds ? "true" : "false") + ",\"familySlope\":" + jsonString(v.familySlope) +
            ",\"trajectorySlope\":" + jsonString(v.trajectorySlope) + ",\"product\":" + jsonString(v.product) +
            ",\"familySlopeTex\":" + jsonString(v.familySlopeTex) + ",\"trajectorySlopeTex\":" + jsonString(v.trajectorySlopeTex) +
-           ",\"productTex\":" + jsonString(v.productTex) + ",\"samples\":" + std::to_string(v.samples) +
+           ",\"productTex\":" + jsonString(v.productTex) + ",\"equationTex\":" + jsonString(v.equationTex) +
+           ",\"say\":" + jsonString(v.say) + ",\"samples\":" + std::to_string(v.samples) +
            ",\"skippedSamples\":" + std::to_string(v.skipped) + ",\"maxDeviation\":" + jsonNumber(v.maxDeviation) +
            ",\"tolerance\":" + jsonNumber(v.tolerance) + ",\"note\":" + jsonString(v.note) + "}";
 }
