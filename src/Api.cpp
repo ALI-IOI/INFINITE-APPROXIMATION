@@ -13,6 +13,7 @@
 #include "CurveGenerator.h"
 #include "FamilyAnalyzer.h"
 #include "Parser.h"
+#include "Reading.h"
 #include "Solver.h"
 
 #ifdef __EMSCRIPTEN__
@@ -55,11 +56,15 @@ std::string jsonPoints(const Polyline& p) {
     }
     return s + "]";
 }
-std::string jsonSteps(const std::vector<Step>& steps) {
+// Each step: title, plain text (math), LaTeX (tex, "" for a step that is only a sentence) and the
+// plain-English reading for screen readers (say; a sentence step reads as it is written).
+std::string jsonSteps(const std::vector<Step>& steps, char param) {
     std::string s = "[";
     for (size_t i = 0; i < steps.size(); ++i) {
         if (i) s += ',';
-        s += "{\"title\":" + jsonString(steps[i].title) + ",\"math\":" + jsonString(steps[i].math) + "}";
+        const Step& st = steps[i];
+        s += "{\"title\":" + jsonString(st.title) + ",\"math\":" + jsonString(st.math) + ",\"tex\":" + jsonString(st.tex) +
+             ",\"say\":" + jsonString(st.tex.empty() ? st.math : plainEnglish(st.math, param)) + "}";
     }
     return s + "]";
 }
@@ -120,7 +125,7 @@ std::string runSimulation(const Inputs& in) {
         // 6. JSON for the page
         std::string out = "{\"ok\":true";
         out += ",\"closedForm\":" + jsonString(cf.found ? cf.result : "");
-        out += ",\"steps\":" + jsonSteps(steps);
+        out += ",\"steps\":" + jsonSteps(steps, s.param);
         out += ",\"family\":[";
         for (size_t i = 0; i < fam.size(); ++i)
             out += std::string(i ? "," : "") + "{\"c\":" + jsonNumber(fam[i].c) + ",\"pts\":" + jsonPoints(fam[i]) + "}";

@@ -10,6 +10,7 @@
 
 #include "../src/Api.h"
 #include "../src/Parser.h"
+#include "../src/Reading.h"
 
 using namespace ot;
 
@@ -17,6 +18,24 @@ static std::string field(const std::string& json, const std::string& key) {
     std::smatch m;
     std::regex re("\"" + key + "\":(\"(?:[^\"\\\\]|\\\\.)*\"|[^,}\\]]*)");
     return std::regex_search(json, m, re) ? m[1].str() : "";
+}
+
+// Every value of a key, in order (steps repeat the keys "title", "math", "tex", "say").
+static std::vector<std::string> allOf(const std::string& json, const std::string& key) {
+    std::vector<std::string> out;
+    std::regex re("\"" + key + "\":(\"(?:[^\"\\\\]|\\\\.)*\")");
+    for (std::sregex_iterator it(json.begin(), json.end(), re), end; it != end; ++it) out.push_back((*it)[1].str());
+    return out;
+}
+// Removes the quotes and the JSON escapes from a string value.
+static std::string unescape(const std::string& s) {
+    std::string out;
+    bool quoted = s.size() >= 2 && s.front() == '"';
+    for (size_t i = quoted ? 1 : 0; i + (quoted ? 1 : 0) < s.size(); ++i) {
+        if (s[i] == '\\' && i + 1 < s.size()) ++i;
+        out += s[i];
+    }
+    return out;
 }
 
 static int failures = 0, checks = 0;
@@ -156,6 +175,49 @@ int main() {
     check(field(runSimulation(base("explicit", "y = c/0")), "field") == "\"equation\"", "equation errors carry field: equation");
     check(field(runSimulation(Inputs{"explicit", "y = cx^2", "c", "1 to 3", "5", "abc", "5", "-4", "4", "12"}), "field") == "",
           "errors in other boxes carry no field");
+
+    // ---- A3: every step carries LaTeX (ASCII, balanced braces) and a plain-English reading ----
+    {
+        std::string j = runSimulation(base("explicit", "y = c x^2"));
+        std::vector<std::string> tex = allOf(j, "tex"), say = allOf(j, "say");
+        check(tex.size() == say.size() && tex.size() >= 5, "steps: each step has a tex and a say field",
+              "tex " + std::to_string(tex.size()) + ", say " + std::to_string(say.size()));
+        check(!tex.empty() && unescape(tex[0]) == "y = c x^{2}", "steps: step 1 LaTeX is y = c x^{2}", tex.empty() ? "none" : unescape(tex[0]));
+        check(tex.size() > 1 && unescape(tex[1]).find("\\frac{dy}{dx} = 2 c x") == 0, "steps: step 2 LaTeX differentiates",
+              tex.size() > 1 ? unescape(tex[1]) : "none");
+        bool ascii = true, balanced = true;
+        for (const std::string& t : tex) {
+            int depth = 0;
+            for (unsigned char ch : unescape(t)) {
+                if (ch > 127) ascii = false;
+                if (ch == '{') ++depth;
+                if (ch == '}' && --depth < 0) balanced = false;
+            }
+            if (depth != 0) balanced = false;
+        }
+        check(ascii && balanced, "steps: LaTeX is plain ASCII with balanced braces");
+        check(say.size() > 1 && unescape(say[1]).find("d y by d x equals 2 c x") != std::string::npos,
+              "steps: the plain-English reading spells out dy/dx = 2cx", say.size() > 1 ? unescape(say[1]) : "none");
+        std::string sep = runSimulation(base("explicit", "y = c e^x", "-2 to 2", "9"));
+        bool hasInt = false;
+        for (const std::string& t : allOf(sep, "tex")) hasInt |= unescape(t).find("\\int") != std::string::npos;
+        check(hasInt, "steps: the integration step is typeset with \\int");
+        std::string roots = runSimulation(base("explicit", "y = c sqrt(x) + sin(pi x) / abs(x)", "1 to 3", "3"));
+        bool tx = false;
+        for (const std::string& t : allOf(roots, "tex")) {
+            std::string u = unescape(t);
+            tx |= u.find("\\sqrt{x}") != std::string::npos && u.find("\\pi") != std::string::npos &&
+                  u.find("\\left|x\\right|") != std::string::npos;
+        }
+        check(tx, "steps: sqrt, pi and abs are typeset as \\sqrt, \\pi and \\left| \\right|");
+    }
+    check(plainEnglish("dy/dx = 2y/x") == "d y by d x equals 2 y over x", "plainEnglish: dy/dx = 2y/x", plainEnglish("dy/dx = 2y/x"));
+    check(plainEnglish("x^2 + 2y^2 = k", 'c') == "x squared plus 2 y squared equals k", "plainEnglish: squares",
+          plainEnglish("x^2 + 2y^2 = k", 'c'));
+    check(plainEnglish("From the family: c = y/x") == "From the family: c equals y over x", "plainEnglish: prose and punctuation stay readable",
+          plainEnglish("From the family: c = y/x"));
+    check(plainEnglish("y = c e^x", 'c').find("c e to the power x") != std::string::npos, "plainEnglish: powers",
+          plainEnglish("y = c e^x", 'c'));
 
     std::cout << "\n" << checks - failures << " of " << checks << " checks passed\n";
     std::cout << (failures ? std::to_string(failures) + " FAILURE(S)" : std::string("ALL TESTS PASSED")) << "\n";

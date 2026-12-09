@@ -39,6 +39,26 @@ std::string formatNumber(double v) {
     return buf;
 }
 
+std::string texNumber(double v) {
+    std::string f = formatNumber(v);
+    if (std::isnan(v)) return "\\text{NaN}";
+    if (std::isinf(v)) return v > 0 ? "\\infty" : "-\\infty";
+    size_t slash = f.find('/');
+    if (slash != std::string::npos) {
+        bool negative = f[0] == '-';
+        return std::string(negative ? "-" : "") + "\\frac{" + f.substr(negative ? 1 : 0, slash - (negative ? 1 : 0)) + "}{" +
+               f.substr(slash + 1) + "}";
+    }
+    size_t e = f.find('e');
+    if (e != std::string::npos)  // 1.5e-05 is written as 1.5, times, 10 to the power -5
+        return f.substr(0, e) + "\\times10^{" + std::to_string(std::atoi(f.c_str() + e + 1)) + "}";
+    return f;
+}
+
+namespace {
+std::string texParen(const std::string& s) { return "\\left(" + s + "\\right)"; }
+}  // namespace
+
 // ======================================================================
 //  Smart constructors (simple algebra while building)
 // ======================================================================
@@ -150,6 +170,7 @@ using namespace E;
 //  Num
 // ======================================================================
 Ptr Num::derive(int) const { return num(0); }
+std::string Num::tex() const { return label == "pi" ? "\\pi" : label.empty() ? texNumber(value) : label; }
 std::string Num::str() const { return label.empty() ? formatNumber(value) : label; }
 int Num::prec() const {
     if (!label.empty()) return P_ATOM;
@@ -176,6 +197,11 @@ std::string Neg::str() const {
     if (a->prec() == P_ADD || a->prec() == P_NEG) s = "(" + s + ")";  // -(a+b), -(-a)
     return "-" + s;
 }
+std::string Neg::tex() const {
+    std::string s = a->tex();
+    if (a->prec() == P_ADD || a->prec() == P_NEG) s = texParen(s);
+    return "-" + s;
+}
 Ptr Neg::substitute(int v, const Ptr& w) const { return neg(a->substitute(v, w)); }
 
 // ======================================================================
@@ -191,6 +217,18 @@ std::string Binary::str() const {
     if (rightParen) rs = "(" + rs + ")";
     return ls + symbol() + rs;
 }
+
+// Same bracket rules as Binary::str(), for LaTeX.
+static std::string binaryTex(const Binary& b, const char* symbol) {
+    std::string ls = b.l->tex(), rs = b.r->tex();
+    if (b.l->prec() < b.prec()) ls = texParen(ls);
+    bool rightParen = b.r->prec() < b.prec() ||
+                      (b.r->prec() == b.prec() && (b.kind() == Kind::Sub || b.kind() == Kind::Div)) || b.r->prec() == P_NEG;
+    if (rightParen) rs = texParen(rs);
+    return ls + symbol + rs;
+}
+std::string Add::tex() const { return binaryTex(*this, " + "); }
+std::string Sub::tex() const { return binaryTex(*this, " - "); }
 
 // Sum rule: (u + v)' = u' + v'
 Ptr Add::derive(int v) const { return add(l->derive(v), r->derive(v)); }
@@ -217,11 +255,24 @@ std::string Mul::str() const {
     return ls + (needDot ? "·" : "") + rs;
 }
 
+std::string Mul::tex() const {
+    std::string ls = l->tex(), rs = r->tex();
+    if (l->prec() < P_MUL) ls = texParen(ls);
+    bool rightParen = r->prec() <= P_MUL || r->prec() == P_NEG;
+    std::string plainRight = rightParen ? "(" : r->str();
+    if (rightParen) rs = texParen(rs);
+    bool needDot = std::isdigit(static_cast<unsigned char>(plainRight[0])) || plainRight[0] == '.' ||
+                   l->kind() == Kind::Pow || l->kind() == Kind::Func;
+    if (needDot && l->prec() < P_MUL && rightParen) needDot = false;  // (a)(b)
+    return ls + (needDot ? " \\cdot " : " ") + rs;
+}
+
 // Quotient rule: (u/v)' = (u' v - u v') / v^2
 Ptr Div::derive(int v) const {
     Ptr top = sub(mul(l->derive(v), r), mul(l, r->derive(v)));
     return div(top, pow(r, num(2)));
 }
+std::string Div::tex() const { return "\\frac{" + l->tex() + "}{" + r->tex() + "}"; }
 Ptr Div::substitute(int v, const Ptr& w) const { return div(l->substitute(v, w), r->substitute(v, w)); }
 
 // Real power. For a negative base and an exponent p/q with q odd (e.g. a cube
@@ -256,6 +307,11 @@ std::string Pow::str() const {
     if (l->prec() <= P_POW) ls = "(" + ls + ")";
     if (r->prec() < P_ATOM) rs = "(" + rs + ")";
     return ls + "^" + rs;
+}
+std::string Pow::tex() const {
+    std::string ls = l->tex();
+    if (l->prec() <= P_POW) ls = texParen(ls);
+    return ls + "^{" + r->tex() + "}";
 }
 Ptr Pow::substitute(int v, const Ptr& w) const { return pow(l->substitute(v, w), r->substitute(v, w)); }
 
@@ -315,6 +371,14 @@ std::string Func::str() const {
     if (name == "abs") return "|" + s + "|";
     if (name == "sqrt") return "√(" + s + ")";
     return name + "(" + s + ")";
+}
+std::string Func::tex() const {
+    std::string s = a->tex();
+    if (name == "exp") return "e^{" + s + "}";
+    if (name == "abs") return "\\left|" + s + "\\right|";
+    if (name == "sqrt") return "\\sqrt{" + s + "}";
+    if (name == "asin" || name == "acos" || name == "atan") return "\\arc" + name.substr(1) + texParen(s);
+    return "\\" + name + texParen(s);  // sin, cos, tan, ln, sinh, cosh and tanh are LaTeX commands of the same name
 }
 Ptr Func::substitute(int v, const Ptr& w) const { return func(name, a->substitute(v, w)); }
 
