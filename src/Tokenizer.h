@@ -11,7 +11,7 @@
 
 namespace ot {
 
-enum class TokType { Number, Var, Const, Func, Op, LParen, RParen, Equals };
+enum class TokType { Number, Var, Const, Func, Op, LParen, RParen, Equals, Bar };
 
 struct Token {
     TokType type;
@@ -44,13 +44,14 @@ public:
 
     std::vector<Token> tokenize(const std::string& text) const;
 
-    // Replaces typographic symbols (−, ×, ·, ², ³) by plain ASCII.
+    // Replaces typographic symbols (−, ×, ·, ², ³, ∣) by plain ASCII.
     static std::string normalize(const std::string& text);
 
 private:
     char param_;
     Vars vars_;
     void splitWord(const std::string& word, int pos, std::vector<Token>& out) const;
+    static void pairBars(std::vector<Token>& toks);
     static void insertImplicitMultiplication(std::vector<Token>& toks);
 };
 

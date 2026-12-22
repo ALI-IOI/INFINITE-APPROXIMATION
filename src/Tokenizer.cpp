@@ -1,6 +1,8 @@
 // Tokenizer.cpp - the scanner (lexical analysis).
 #include "Tokenizer.h"
 
+#include <algorithm>
+#include <array>
 #include <cctype>
 #include <cmath>
 #include <cstdlib>
@@ -28,6 +30,7 @@ std::string Tokenizer::normalize(const std::string& s) {
                                {"\xE2\x8B\x85", "*"},   // ⋅ dot operator
                                {"\xC2\xB2", "^2"},      // ²
                                {"\xC2\xB3", "^3"},      // ³
+                               {"\xE2\x88\xA3", "|"},   // ∣ divides sign, used as a bar
                                {"\xCF\x80", "pi"},     // π
                                {"\xCE\xB8", "t"}};      // θ
     std::string out = s;
@@ -114,14 +117,91 @@ std::vector<Token> Tokenizer::tokenize(const std::string& raw) const {
             case '(': case '[': case '{': t.type = TokType::LParen; break;
             case ')': case ']': case '}': t.type = TokType::RParen; break;
             case '=': t.type = TokType::Equals; break;
+            case '|': t.type = TokType::Bar; break;
             default:
                 throw InputError(std::string("The character '") + ch + "' at position " + std::to_string(pos) +
-                                 " is not allowed. Use numbers, letters, + - * / ^ ( ) and =.");
+                                 " is not allowed. Use numbers, letters, + - * / ^ ( ) | and =.");
         }
         toks.push_back(t);
     }
+    pairBars(toks);
     insertImplicitMultiplication(toks);
     return toks;
+}
+
+// |x| means abs(x). A bar looks the same at both ends, so the bars that stand between the same brackets (and on the same
+// side of "=") are paired by counting: every way to call each bar an opening or a closing one is tried, step by step.
+//   a bar can open  when a value can start after it,
+//   a bar can close when a value ends before it.
+// No way: a bar has no partner. More than one way, as in |x|y|z|: the text has two meanings, and the student is asked.
+void Tokenizer::pairBars(std::vector<Token>& toks) {
+    auto endsValue = [](TokType t) { return t == TokType::Number || t == TokType::Var || t == TokType::Const || t == TokType::RParen; };
+    std::vector<std::vector<size_t>> level(1), groups;   // positions of the bars, for every open bracket
+    for (size_t i = 0; i < toks.size(); ++i) {
+        TokType t = toks[i].type;
+        if (t == TokType::Bar) level.back().push_back(i);
+        else if (t == TokType::LParen) level.emplace_back();
+        else if ((t == TokType::RParen && level.size() > 1) || t == TokType::Equals) {
+            groups.push_back(level.back());
+            if (t == TokType::RParen) level.pop_back(); else level.back().clear();
+        }
+    }
+    groups.insert(groups.end(), level.begin(), level.end());
+
+    std::vector<bool> opens(toks.size(), false);
+    for (const std::vector<size_t>& bars : groups) {
+        if (bars.empty()) continue;
+        const size_t n = bars.size();
+        // ways[k][d][o]: ways to read the bars from k on, with d bars open, when bar k-1 was an opening one (o); 2 means "2 or more"
+        std::vector<std::vector<std::array<int, 2>>> ways(n + 1, std::vector<std::array<int, 2>>(n + 2, {0, 0}));
+        ways[n][0] = {1, 1};
+        auto canOpen = [&](size_t k) {
+            size_t i = bars[k];
+            if (i + 1 >= toks.size()) return false;
+            const Token& next = toks[i + 1];
+            if (next.type == TokType::RParen || next.type == TokType::Equals) return false;
+            if (next.type != TokType::Op) return true;
+            // |-x| starts with a sign, but in |x| - y the minus belongs between two values
+            return (next.text == "-" || next.text == "+") && !(i > 0 && endsValue(toks[i - 1].type));
+        };
+        auto canClose = [&](size_t k, bool afterOpening) {
+            size_t i = bars[k];
+            return i > 0 && (endsValue(toks[i - 1].type) || (toks[i - 1].type == TokType::Bar && !afterOpening));
+        };
+        for (size_t k = n; k-- > 0;)
+            for (size_t d = 0; d <= k; ++d)
+                for (int o = 0; o < 2; ++o)
+                    ways[k][d][o] = std::min(2, (canOpen(k) ? ways[k + 1][d + 1][1] : 0) + (d > 0 && canClose(k, o) ? ways[k + 1][d - 1][0] : 0));
+        const std::string at = std::to_string(toks[bars[0]].pos);
+        if (ways[0][0][0] == 0)
+            throw InputError("Unbalanced bars: the '|' signs from position " + at + " on do not form pairs with something between them. Write |x| or abs(x).");
+        if (ways[0][0][0] > 1)
+            throw InputError("The bars from position " + at + " on can be read in two ways. Write abs(...) in place of |...|, or put brackets inside the bars.");
+        int d = 0;
+        for (size_t k = 0; k < n; ++k) {
+            bool open = canOpen(k) && ways[k + 1][d + 1][1] > 0;
+            opens[bars[k]] = open;
+            d += open ? 1 : -1;
+        }
+    }
+
+    std::vector<Token> out;
+    std::vector<int> brackets;   // for every open bar: how many brackets it opened (ln|x| is ln(abs(x)))
+    for (size_t i = 0; i < toks.size(); ++i) {
+        const int pos = toks[i].pos;
+        if (toks[i].type != TokType::Bar) { out.push_back(toks[i]); continue; }
+        if (opens[i]) {
+            const bool afterFunction = i > 0 && toks[i - 1].type == TokType::Func;
+            if (afterFunction) out.push_back(Token{TokType::LParen, "(", 0, -1, pos});
+            out.push_back(Token{TokType::Func, "abs", 0, -1, pos});
+            out.push_back(Token{TokType::LParen, "(", 0, -1, pos});
+            brackets.push_back(afterFunction ? 2 : 1);
+        } else {
+            for (int n = brackets.back(); n > 0; --n) out.push_back(Token{TokType::RParen, ")", 0, -1, pos});
+            brackets.pop_back();
+        }
+    }
+    toks.swap(out);
 }
 
 // A run of letters such as "cx", "sinx" or "pi" is split into known names,

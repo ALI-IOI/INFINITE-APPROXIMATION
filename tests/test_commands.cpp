@@ -14,8 +14,8 @@ namespace {
 
 Check check;
 
-std::string request(std::string lines) {       // "|" separates the lines, to keep the tests short
-    for (char& ch : lines) if (ch == '|') ch = '\n';
+std::string request(std::string lines, bool bars = true) {       // "|" separates the lines, to keep the tests short
+    for (char& ch : lines) if (bars && ch == '|') ch = '\n';
     return ot::answer(lines);
 }
 std::string text(const std::string& json, const std::string& key) {   // first string or number with this key
@@ -149,6 +149,30 @@ void commandTests(Check report) {
         refused("do=race" + P + "|x=0|y=0", "No trajectory starts");
         refused("do=race" + P + "|x=1|y=2|steps=100000", "whole number");
     }
+    // ---- |x| ----
+    {
+        auto same = [&](const std::string& bars, const std::string& plain) {
+            auto run = [&](const std::string& eq) { std::string j = request("do=simulate\ntype=implicit\nc=1, 2, 3\neq=" + eq, false); return j.substr(0, j.rfind("\"ms\"")); };
+            std::string a = run(bars), b = run(plain);
+            check(text(a, "ok") == "true" && a == b, "bars: " + bars + " is " + plain, a.substr(0, 200));
+        };
+        same("y = c|x|", "y = c abs(x)");
+        same("|x||y| = c", "abs(x)abs(y) = c");
+        same("|x| + 2|y| = c", "abs(x) + 2abs(y) = c");
+        same("|x|y = c", "abs(x)y = c");
+        same("||x| - |y|| = c", "abs(abs(x) - abs(y)) = c");
+        same("|x| - y|x| = c", "abs(x) - y abs(x) = c");
+        same("|-x|^2 + y = c", "abs(-x)^2 + y = c");
+        same("ln|y| + ln(|x|) = c", "ln(abs(y)) + ln(abs(x)) = c");
+        same("|(x + |y|)y| = c", "abs((x + abs(y))y) = c");
+        auto wrong = [&](const std::string& eq, const std::string& part) {
+            std::string a = request("do=simulate\ntype=implicit\nc=1, 2, 3\neq=" + eq, false);
+            check(text(a, "ok") == "false" && has(text(a, "error"), part), "bars refused: " + eq, a.substr(0, 200));
+        };
+        for (const char* eq : {"|x + y = c", "x| + y = c", "|| + x y = c", "|x + y = c|", "(|x)| + y = c", "|x +| y = c", "|x| + |y = c"}) wrong(eq, "Unbalanced bars");
+        wrong("|x|y|x| = c", "can be read in two ways");
+        wrong(std::string(290, '|') + "x = c", "Unbalanced bars");
+    }
     // ---- envelopes ----
     {
         std::string j = request("do=envelope|type=explicit|eq=y=c x - c^2|c=-3 to 3");
@@ -162,10 +186,42 @@ void commandTests(Check report) {
         check(p.size() > 20 && off < 1e-4, "envelope of x/c + y/(4-c) = 1 is sqrt(x) + sqrt(y) = 2", std::to_string(off));
         check(text(request("do=envelope" + P), "found") == "false", "a family linear in c has no envelope", "");
         check(text(request("do=envelope|type=implicit|eq=y^2=(x-c)^3|c=-3 to 3"), "found") == "false", "a line of cusps is not called an envelope", "");
+        // the largest |F(x, y)| over all points of all curves, or 1e9 when nothing was found
+        auto farthest = [](const std::string& json, double (*F)(double, double)) {
+            double far = has(json, "\"pts\":[") ? 0 : 1e9;
+            for (size_t from = json.find("\"pts\":["); from != std::string::npos; from = json.find("\"pts\":[", from + 1)) {
+                std::vector<double> q = numbers(json.substr(from), "pts");
+                for (size_t i = 0; i + 1 < q.size(); i += 2) far = std::max(far, std::fabs(F(q[i], q[i + 1])));
+            }
+            return far;
+        };
+        auto lies = [&](const std::string& lines, double (*F)(double, double), const std::string& name) {
+            std::string e = request("do=envelope|" + lines);
+            double far = farthest(e, F);
+            check(far < 1e-4 && number(e, "points") > 20, "envelope: " + name, std::to_string(far) + " " + e.substr(0, 200));
+        };
+        lies("type=explicit|eq=y = c^3 - 3c x|c=-3 to 3", [](double x, double y) { return y * y - 4 * x * x * x; }, "y = c^3 - 3cx has the cusp curve y^2 = 4x^3");
+        lies("type=explicit|eq=y = c x - 2c - c^3|c=-3 to 3", [](double x, double y) { return 27 * y * y - 4 * std::pow(x - 2, 3); }, "y = cx - 2c - c^3 has 27y^2 = 4(x - 2)^3");
+        lies("type=implicit|eq=(y-c)^2 = (x-c)^3|c=-3 to 3", [](double x, double y) { return y - x + 4.0 / 27; }, "(y-c)^2 = (x-c)^3 has y = x - 4/27 and not the cusps y = x");
+        lies("type=implicit|eq=(y-c)^2 = x(x-1)^2|c=-3 to 3", [](double x, double) { return x; }, "(y-c)^2 = x(x-1)^2 has x = 0 and not the double points x = 1");
+        lies("type=explicit|eq=y = (x-c)^3|c=-3 to 3", [](double, double y) { return y; }, "y = (x-c)^3 has y = 0, where dF/dc only touches 0");
+        lies("type=parametric|eq=x = t, y = (t-c)^3|c=-3 to 3", [](double, double y) { return y; }, "the same family in parametric form");
+        lies("type=explicit|eq=y = exp((x-c)^3)|c=-3 to 3", [](double, double y) { return y - 1; }, "y = exp((x-c)^3) has y = 1 and not the asymptote y = 0");
+        check(text(request("do=envelope|type=implicit|eq=(y-c)^2 = x^3|c=-3 to 3"), "found") == "false", "the cusps of (y-c)^2 = x^3 are not an envelope", "");
+        check(text(request("do=envelope|type=parametric|eq=x = t^2, y = c + t^3|c=-3 to 3"), "found") == "false", "the same cusps in parametric form", "");
+        check(text(request("do=envelope|type=implicit|eq=(y-c)^2 = x(x-1)^2|c=-3 to 3"), "equation") == "x = 0", "the factor (x-1)^2 of the discriminant is left out", "");
+        j = request("do=envelope|type=explicit|eq=y = c x - (1 + c^2) x^2/4|c=-8 to 8");
+        check(text(j, "equation") == "4 - 4y - x^2 = 0" && has(j, "x = 0 is not part of the envelope"), "throws: the factor x of the discriminant is left out", text(j, "equation"));
+        check(has(text(request("do=envelope|type=explicit|eq=y = c^2 x^2|c=-3 to 3"), "why"), "This method found no curve"), "no envelope found is said as what it is", "");
     }
     // ---- practice ----
     judged("do=answer" + P + "|answer=x^2/2 + y^2 = a", "right");
     judged("do=answer" + P + "|answer=y^2 = k - x^2/2", "right");
+    judged("do=answer" + P + "|answer=(x^2+2y^2-k)*(y-k*x^2)=0", "extra");
+    judged("do=answer" + P + "|answer=(x^2+2y^2-k)*(x^2+2y^2-2k)=0", "right");
+    judged("do=answer|type=explicit|eq=y = c x|c=-3 to 3|answer=(x^2+y^2-k)*(y-k)=0", "extra");
+    judged("do=answer|type=implicit|eq=(y-c)^2 = x^2|c=-3 to 3|answer=(y-k)^2 = x^2", "right");
+    check(text(request("do=answer\ntype=implicit\neq=x^2+y^2=c\nc=1 to 9\nanswer=ln(|y|) - ln(|x|) = K", false), "code") == "right", "the printed answer ln(|y|) - ln(|x|) = K can be typed", "");
     judged("do=answer" + P + "|answer=y = k x^2", "family");
     judged("do=answer" + P + "|answer=x^2 - 2y^2 = k", "minus");
     judged("do=answer" + P + "|answer=y = k/x^2", "reciprocal");

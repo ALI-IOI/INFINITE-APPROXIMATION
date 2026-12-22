@@ -33,7 +33,7 @@ steps are on the right. On phones and tablets the order is title, graph, form, s
 
 Allowed in an equation (at most 300 characters): `x`, `y`, the parameter, numbers (`1e-3` means 0.001),
 `+ - * / ^ ( )`, `pi`, `e`, and
-`sin cos tan exp ln sqrt abs asin acos atan sinh cosh tanh` (`log` means natural log).
+`sin cos tan exp ln sqrt abs asin acos atan sinh cosh tanh` (`log` means natural log). `|x|` is the same as `abs(x)`.
 Symbols copied from Word or a PDF (−, ×, ², π) are understood too.
 
 **Automatic values.** When you type a new equation and pause for about a second, the page works out
@@ -94,6 +94,7 @@ Not sure? Click one of the **Examples**: it fills the form and draws the graph a
 1. Edit the C++ in `src/` (or the page: `index.html`, `web/app.js`, `web/app.css`).
 2. Run `./build_native_tests.sh` to check the maths.
 3. Run `./build.sh` (needs Emscripten, see README) to make new `web/ortho.js` and `web/ortho.wasm`.
+   After a change to the page only, run `node offline.mjs`: it tells the offline copy that there is a new version.
 4. Commit and push; GitHub Pages updates in about a minute.
 
 ## Troubleshooting

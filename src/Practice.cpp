@@ -98,7 +98,8 @@ std::string checkAnswer(const Request& q) {
     else mine = std::make_unique<FamilyAnalyzer>(eq, isExplicit, letter, 90);
 
     int points = 0, same = 0, asFamily = 0, noMinus = 0, noFlip = 0, otherWay = 0;
-    std::string example;
+    std::string example, strayExample;
+    int stray = 0;   // points where one of the student's curves is not a trajectory, although another one is
     for (int i = 1; i <= kPoints; ++i) {
         double x, y, fx, fy, tx, ty;
         pointIn(viewOf(p), i, x, y);
@@ -109,18 +110,33 @@ std::string checkAnswer(const Request& q) {
         Local m;
         if (mine->anywhere() && !polar) { if (mine->locate(x, y, m)) all.push_back(m); }
         else all = mine->members(x, y);
-        // when several curves pass through a point, the closest one counts
+        // The closest curve through the point decides what kind of answer it is; for "Correct" every other one must be a
+        // trajectory as well (a family with several members through a point has several trajectories there).
+        std::vector<std::pair<double, double>> trajectories{{tx, ty}};
+        if (!fa.anywhere() || fa.polar)
+            for (const Local& o : fa.members(x, y)) {
+                double ux, uy, wx, wy;
+                if (fa.familyDirection(x, y, o, ux, uy)) { fa.turn(ux, uy, wx, wy); trajectories.push_back({wx, wy}); }
+            }
+        bool strays = false;
         double best = 2, ax = 0, ay = 0;
         for (const Local& o : all) {
             double dx, dy;
             if (!mine->familyDirection(x, y, o, dx, dy)) continue;
             double off = std::fabs(dx * ty - dy * tx);
             if (off < best) { best = off; ax = dx; ay = dy; }
+            bool known = false;
+            for (const auto& [wx, wy] : trajectories) known = known || std::fabs(dx * wy - dy * wx) < kSame;
+            if (!known && !strays) {
+                strays = true;
+                if (strayExample.empty()) strayExample = " At " + pointText(x, y) + " one of them has slope " + slopeText(dx, dy) + ", and the trajectory has slope " + slopeText(tx, ty) + ".";
+            }
         }
         if (best > 1) continue;
         ++points;
         auto near = [&](double ux, double uy) { return std::fabs(ax * uy - ay * ux) < kSame * std::hypot(ux, uy); };
         same += best < kSame;
+        stray += best < kSame && strays;
         asFamily += near(fx, fy);
         noMinus += near(fy, fx);     // dy/dx = 1/m instead of -1/m
         noFlip += near(fx, -fy);     // dy/dx = -m
@@ -132,6 +148,8 @@ std::string checkAnswer(const Request& q) {
     if (points < 8)
         return verdict(false, "too-few", "Your equation could be compared with the family at only " + std::to_string(points) + " points of this view, which is too few to decide.", points);
     const std::string at = std::to_string(points) + " test points";
+    if (same == points && stray > 0)
+        return verdict(false, "extra", "Your equation contains the trajectories, but also curves that are not trajectories." + strayExample, points);
     if (same == points) return verdict(true, "right", "Correct. At " + at + " your curves have the same direction as the trajectories.", points);
     auto most = [&](int n) { return n >= points - points / 20; };
     if (most(same)) return verdict(false, "almost", "Your answer agrees at " + std::to_string(same) + " of " + at + ", but not at all of them." + example, points);

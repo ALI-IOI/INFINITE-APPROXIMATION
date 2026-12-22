@@ -117,7 +117,7 @@ export function createTools(app) {
     b.replaceChildren(h("h2", {}, "Envelope"));
     if (!r.found) b.append(h("p", { class: "help" }, r.why));
     else {
-      b.append(h("p", { class: "help" }, "The envelope touches every curve of the family. It also solves the family's own differential equation, but no value of " + app.inputs().param + " gives it: a singular solution."));
+      b.append(h("p", { class: "help" }, "The envelope touches every curve of the family. It also solves the family's own differential equation. When no value of " + app.inputs().param + " gives it, it is called a singular solution."));
       const ol = h("ol", { class: "mini-steps" });
       for (const s of r.steps) { const m = h("span", { class: "m" }); pretty(m, s.math); if (s.tex) jobs.push({ el: m, tex: s.tex, say: s.say }); ol.append(h("li", {}, h("span", { class: "t" }, s.title), m)); }
       b.append(ol);

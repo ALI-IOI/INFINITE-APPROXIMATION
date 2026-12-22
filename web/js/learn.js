@@ -134,7 +134,7 @@ function lesson6() {
     if (e.stale || live.inp !== inp) return;
     if (!e.ok) { problem(out, e); return; }
     env = e; live.draw();
-    if (!e.found) { out.replaceChildren(h("p", {}, "No envelope. " + e.why)); return; }
+    if (!e.found) { out.replaceChildren(h("p", {}, e.why)); return; }
     const ol = h("ol", { class: "mini-steps" }), jobs = [];
     for (const s of e.steps) { const m = h("span", { class: "m" }); pretty(m, s.math); if (s.tex) jobs.push({ el: m, tex: s.tex, say: s.say }); ol.append(h("li", {}, h("span", { class: "t" }, s.title), m)); }
     out.replaceChildren(ol);
