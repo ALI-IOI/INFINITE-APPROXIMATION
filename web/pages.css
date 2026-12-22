@@ -99,9 +99,15 @@ a.ex { display: inline-flex; align-items: center; text-decoration: none; }
 .lab-controls { display: flex; flex-wrap: wrap; gap: var(--r-3); align-items: end; margin-bottom: var(--r-3); }
 .lab-controls > div { flex: 1 1 14rem; min-width: 0; }
 .lab-controls label { display: block; font: 500 var(--r-step--1)/1.3 var(--r-mono); margin-bottom: 2px; }
+.charge-list label { display: block; }
 .charge-list { list-style: none; margin: 0; padding: 0; }
 .charge-list li { display: flex; flex-wrap: wrap; gap: var(--r-2); align-items: end; margin-bottom: var(--r-2); }
 .charge-list .r-input { width: 5.5rem; }
+@media (max-width: 30rem) { .charge-list .r-input { width: 4.4rem; padding-inline: var(--r-2); } }
+
+.history { list-style: none; margin: 0; padding: 0; max-width: 44rem; }
+.history > li { padding: var(--r-4) 0; border-top: 1px solid var(--r-hairline); }
+.history h2 { margin-top: 0; }
 
 @media print {
   :root, :root[data-theme] { --r-bg: #fff; --r-surface: #fff; --r-text: #000; --r-muted: #333; --plot-bg: #fff; --fam: #777; --ort: #12633F; color-scheme: light; }

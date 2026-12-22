@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>Lab: coordinates, flow and electric charges: Infinite Approximation</title>
+<meta name="description" content="Orthogonal families at work: coordinate systems, streamlines and potentials, and the field of electric charges, all computed in the browser.">
+<meta name="author" content="Mohammad Ali Gazi (Rihito)">
+<meta name="theme-color" content="#07120E">
+<link rel="canonical" href="https://ali-ioi.github.io/INFINITE-APPROXIMATION/lab.html">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://ali-ioi.github.io/INFINITE-APPROXIMATION/lab.html">
+<meta property="og:title" content="Lab: coordinates, flow and electric charges: Infinite Approximation">
+<meta property="og:description" content="Orthogonal families at work: coordinate systems, streamlines and potentials, and the field of electric charges, all computed in the browser.">
+<meta property="og:image" content="https://ali-ioi.github.io/INFINITE-APPROXIMATION/web/og-image.png">
+<link rel="icon" href="web/icon.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="preload" href="web/fonts/marcellus.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="web/ds/rihito.css">
+<link rel="stylesheet" href="web/app.css">
+<link rel="stylesheet" href="web/pages.css">
+<script type="module" src="web/js/lab.js"></script>
+<link rel="stylesheet" href="web/journey.css">
+<script src="web/journey.js" defer data-drift="scales" data-reveal="main .none" data-marks="h1, main h2"></script>
+</head>
+<body class="r">
+<a class="r-skip" href="#main">Skip to the content</a>
+<header class="r-header"><div class="r-wrap">
+  <a class="r-brand" href="https://ali-ioi.github.io/">Rihito</a>
+  <nav class="r-nav" aria-label="Main">
+    <a href="./">Tool</a>
+    <a href="gallery.html">Gallery</a>
+    <a href="learn.html">Learn</a>
+    <a href="practice.html">Practice</a>
+    <a href="lab.html" aria-current="page">Lab</a>
+    <a href="notebook.html">Notebook</a>
+    <a href="history.html">History</a>
+    <a href="https://github.com/ALI-IOI/INFINITE-APPROXIMATION">Source</a>
+  </nav>
+    <button type="button" class="theme-btn" id="theme-btn" aria-label="Switch between the light and the dark theme">
+      <svg class="sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg>
+      <svg class="moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 14.5A8.5 8.5 0 1 1 9.5 3.5a7 7 0 0 0 11 11z"/></svg>
+      <span id="theme-label">Light</span>
+    </button>
+</div></header>
+
+<section class="lair lair--page" aria-labelledby="page-title">
+  <div class="r-wrap lair-in">
+    <div class="app-head">
+      <h1 id="page-title">Lab</h1>
+      <p class="lede">Two families that cross at right angles turn up in maps, in moving water and round electric charges. Change something and see what stays at 90 degrees.</p>
+    </div>
+  </div>
+  <div class="serpent" aria-hidden="true"></div>
+</section>
+
+<main id="main" class="r-wrap app">
+  <p class="help bad" id="engine-note" role="alert" hidden></p>
+
+  <section class="lesson" aria-labelledby="h-c">
+    <div>
+      <h2 id="h-c">Coordinate systems</h2>
+      <p>A coordinate system names each point by two numbers u and v. Hold one still and let the other run, and you draw a curve. The system is orthogonal when the two sets of curves always cross at right angles.</p>
+      <form id="c-form" novalidate>
+        <div class="lab-controls">
+          <div><label for="c-pick">System</label><select id="c-pick" class="r-input"></select></div>
+          <div><label for="c-n">Curves of each kind: <span id="c-count">13</span></label><input type="range" id="c-n" min="3" max="25" value="13"></div>
+        </div>
+        <p class="help" id="c-note"></p>
+        <div class="lab-controls">
+          <div><label for="c-x">x(u, v) =</label><input type="text" id="c-x" class="r-input eq" maxlength="300" spellcheck="false" autocapitalize="off" autocomplete="off"></div>
+          <div><label for="c-y">y(u, v) =</label><input type="text" id="c-y" class="r-input eq" maxlength="300" spellcheck="false" autocapitalize="off" autocomplete="off"></div>
+        </div>
+        <div class="row">
+          <div><label for="c-u0">u from</label><input type="text" id="c-u0" class="r-input" maxlength="20"></div>
+          <div><label for="c-u1">u to</label><input type="text" id="c-u1" class="r-input" maxlength="20"></div>
+          <div><label for="c-v0">v from</label><input type="text" id="c-v0" class="r-input" maxlength="20"></div>
+          <div><label for="c-v1">v to</label><input type="text" id="c-v1" class="r-input" maxlength="20"></div>
+          <button type="submit" class="r-btn small-btn">Draw it</button>
+        </div>
+      </form>
+    </div>
+    <div class="r-card live">
+      <canvas id="c-graph" role="img" aria-label="Grid of the coordinate system: curves with constant v in green, with constant u in grey"></canvas>
+      <div class="under" id="c-out" aria-live="polite"></div>
+    </div>
+  </section>
+
+  <section class="lesson" aria-labelledby="h-f">
+    <div>
+      <h2 id="h-f">Flow</h2>
+      <p>In smooth flow without friction or swirl, water follows the streamlines. Across them run the lines of equal velocity potential. Where the water moves at all, the two always meet at right angles, so either set gives the other.</p>
+      <div class="lab-controls"><div><label for="f-pick">Flow</label><select id="f-pick" class="r-input"></select></div></div>
+      <div id="f-out" aria-live="polite"></div>
+      <p><a id="f-open" href="./">Open this flow in the tool</a></p>
+    </div>
+    <div class="r-card live"><canvas id="f-graph" role="img" aria-label="Streamlines in grey and lines of equal potential in green"></canvas></div>
+  </section>
+
+  <section class="lesson" aria-labelledby="h-q">
+    <div>
+      <h2 id="h-q">Charges</h2>
+      <p>Field lines show the push on a small positive charge. Along a grey line the potential is the same everywhere, so moving along it costs no work. That is only possible when the push has no part along the line: a right angle again.</p>
+      <p class="help">Drag a charge in the picture, or type its size and place.</p>
+      <div class="lab-controls">
+        <div><label for="q-set">Start with</label><select id="q-set" class="r-input"><option value="dipole">Two opposite charges</option><option value="equal">Two equal charges</option><option value="unequal">3 and −1</option><option value="square">Four in a square</option></select></div>
+        <div><label for="q-law">Kind of charge</label><select id="q-law" class="r-input"><option value="wire">Long wires seen end on (field 1/r)</option><option value="point">Point charges (field 1/r²)</option></select></div>
+      </div>
+      <ul class="charge-list" id="q-list"></ul>
+      <p><button type="button" class="r-btn r-btn--quiet small-btn" id="q-add">Add a charge</button></p>
+    </div>
+    <div class="r-card live">
+      <canvas id="q-graph" role="img" aria-label="Field lines in green, lines of equal potential in grey, and the charges"></canvas>
+      <div class="under"><p id="q-out" aria-live="polite"></p></div>
+    </div>
+  </section>
+</main>
+
+<footer class="r-footer"><div class="r-wrap">
+  <span>© 2026 Mohammad Ali Gazi (Rihito)</span>
+  <span class="r-cluster"><a href="https://ali-ioi.github.io/">All projects</a><a href="https://github.com/ALI-IOI/INFINITE-APPROXIMATION">Source code on GitHub</a></span>
+</div></footer>
+</body>
+</html>
