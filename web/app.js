@@ -352,9 +352,9 @@
       jobs.push({ el: eq, tex: v.equationTex, say: v.say });
     } else if (v.method === "numeric") {
       head.appendChild(document.createTextNode(v.holds ? "numerical" : "not confirmed"));
-      body.appendChild(document.createTextNode(" At " + v.samples + " points along the trajectories the slope of the family times the slope of the trajectory " +
-        (v.samples ? "differs from −1 by at most " + Number(v.maxDeviation).toPrecision(2) + " (accepted: under " + v.tolerance + "). " : "could not be computed. ") +
-        (v.skippedSamples ? v.skippedSamples + " points were skipped where a slope is steeper than 5. " : "") + v.note));
+      body.appendChild(document.createTextNode(" At " + v.samples + " points along the trajectories the angle between the two curves " +
+        (v.samples ? "is within " + (Math.asin(Math.min(1, v.maxDeviation)) * 180 / Math.PI).toPrecision(2) + "° of a right angle (accepted: under " + (Math.asin(v.tolerance) * 180 / Math.PI).toFixed(1) + "°). " : "could not be measured. ") +
+        (v.skippedSamples ? v.skippedSamples + " points were skipped at singular points or sharp bends. " : "") + v.note));
     } else {
       head.appendChild(document.createTextNode("by direction"));
       body.appendChild(document.createTextNode(" " + v.note));

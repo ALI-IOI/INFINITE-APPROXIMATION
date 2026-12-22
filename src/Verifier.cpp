@@ -14,8 +14,8 @@ using namespace E;
 
 namespace {
 
-constexpr double kTolerance = 0.1;   // accepted |m_family * m_trajectory + 1| in the numeric check
-constexpr double kMaxSlope = 5;      // steeper points are skipped: a tiny angle error becomes a large product error
+constexpr double kTolerance = 0.02;  // accepted |cos(angle)| in the numeric check: within about 1.1 degrees of a right angle
+constexpr double kMinBend = 0.995;   // where the drawn curve turns by more than about 5.7 degrees at one point it has no single direction
 constexpr int kPerTrajectory = 24;
 constexpr int kMaxSamples = 240;
 
@@ -23,6 +23,16 @@ constexpr int kMaxSamples = 240;
 bool symbolic(const Ptr& mFamily, const Ptr& mTraj, Ptr& product) {
     product = Simplifier::simplify(mul(mFamily, mTraj));
     return isNum(product, -1);
+}
+
+// False where the family itself has a corner (for example y = |x| + c at x = 0): there is no tangent to measure against.
+bool smoothHere(const FamilyAnalyzer& fa, const Polyline& p, size_t i, double c, double fx, double fy) {
+    for (size_t j : {i - 1, i + 1}) {
+        double cj = c, gx, gy;
+        if (!fa.solveC(p.x(j), p.y(j), cj) || !fa.familyDirection(p.x(j), p.y(j), cj, gx, gy)) return false;
+        if (std::fabs(gx * fx + gy * fy) < kMinBend) return false;
+    }
+    return true;
 }
 
 void numeric(const FamilyAnalyzer& fa, const std::vector<Polyline>& traj, const Box& view, Verification& v) {
@@ -38,25 +48,28 @@ void numeric(const FamilyAnalyzer& fa, const std::vector<Polyline>& traj, const 
         for (size_t i = 1; i + 1 < n; i += stride) {
             double x = p.x(i), y = p.y(i);
             if (!view.contains(x, y)) continue;
-            // slope of the trajectory, from the neighbouring points of the drawn curve
-            double tx = p.x(i + 1) - p.x(i - 1), ty = p.y(i + 1) - p.y(i - 1);
-            // slope of the family through this point, from F (c is found at the point)
+            // direction of the trajectory, from the neighbouring points of the drawn curve
+            double ax = p.x(i) - p.x(i - 1), ay = p.y(i) - p.y(i - 1), bx = p.x(i + 1) - p.x(i), by = p.y(i + 1) - p.y(i);
+            // (three-point derivative: the unit steps, each weighted by the other's length, because the steps are not equal)
+            double la = std::hypot(ax, ay), lb = std::hypot(bx, by);
+            if (la < 1e-12 || lb < 1e-12) { ++v.skipped; continue; }
+            double tx = ax / la * lb + bx / lb * la, ty = ay / la * lb + by / lb * la, tn = std::hypot(tx, ty);
+            // direction of the family through this point, from F (c is found at the point)
             double c = p.cs.size() == n ? p.cs[i] : 0;
             double fx, fy;
-            if (!fa.solveC(x, y, c) || !fa.familyDirection(x, y, c, fx, fy) || std::fabs(tx) < 1e-12 || std::fabs(fx) < 1e-12) {
+            if (!fa.solveC(x, y, c) || !fa.familyDirection(x, y, c, fx, fy) || tn < 1e-12 || ax * bx + ay * by < kMinBend * la * lb || !smoothHere(fa, p, i, c, fx, fy)) {
                 ++v.skipped;
                 continue;
             }
-            double mt = ty / tx, mf = fy / fx;
-            if (std::fabs(mt) > kMaxSlope || std::fabs(mf) > kMaxSlope) { ++v.skipped; continue; }
-            worst = std::max(worst, std::fabs(mf * mt + 1));
+            // the cosine of the angle, not the product of the slopes: a product is unstable near vertical and undefined at it
+            worst = std::max(worst, std::fabs(fx * tx + fy * ty) / tn);
             ++v.samples;
         }
     }
     v.maxDeviation = worst;
     v.holds = v.samples > 0 && worst < kTolerance;
-    v.note = v.samples == 0 ? "No sample point had slopes between 1/5 and 5, so nothing could be confirmed."
-                            : "Measured, not proved: the trajectory slope comes from the drawn points, so a small step-size error is included.";
+    v.note = v.samples == 0 ? "No point of the drawn trajectories could be measured, so nothing could be confirmed."
+                            : "Measured, not proved: the trajectory direction comes from the drawn points, so a small step-size error is included.";
 }
 
 }  // namespace
@@ -77,7 +90,8 @@ Verification verifyBySubstitution(const FamilyAnalyzer& fa, const ClosedForm& cf
         v.familySlope = fa.slope->str();
         v.familySlopeTex = fa.slope->tex();
         Ptr product;
-        // 1. against the closed form G(x, y) = k, whose slope is -Gx/Gy
+        // Against the closed form G(x, y) = k, whose slope is -Gx/Gy. Without one there is nothing to prove: the slope
+        // of the orthogonal equation is -1/m by definition, so m times it is -1 whatever the curves do.
         if (cf.found && cf.G) {
             Ptr mt = Simplifier::simplify(neg(div(Differentiator::partial(cf.G, X), Differentiator::partial(cf.G, Y))));
             if (symbolic(fa.slope, mt, product)) {
@@ -86,13 +100,6 @@ Verification verifyBySubstitution(const FamilyAnalyzer& fa, const ClosedForm& cf
                 v.trajectorySlope = mt->str();
                 v.trajectorySlopeTex = mt->tex();
             }
-        }
-        // 2. against the orthogonal differential equation dy/dx = -1/m
-        if (v.method.empty() && fa.ortho && symbolic(fa.slope, fa.ortho, product)) {
-            v.method = "symbolic";
-            v.against = "the orthogonal equation";
-            v.trajectorySlope = fa.ortho->str();
-            v.trajectorySlopeTex = fa.ortho->tex();
         }
         if (!v.method.empty()) {
             v.holds = true;

@@ -61,7 +61,7 @@ tests/test_main.cpp native tests (assertions): examples, invalid and hostile inp
 docs/Code-Walkthrough.md  plain-English explanation of every file and function
 build.sh            builds web/ortho.js and web/ortho.wasm with Emscripten
 build_native_tests.sh  builds and runs the tests with g++
-.github/workflows/ci.yml  native tests, Emscripten build (must match the committed files), html-validate
+.github/workflows/ci.yml  native tests, Emscripten build (warns if the committed files differ), html-validate
 ```
 
 ## Use it
@@ -83,7 +83,7 @@ Works in current Chrome/Edge, Firefox and Safari (15+) on desktop and mobile. Mo
    ./emsdk activate 7.0.0
    source ./emsdk_env.sh        # on Windows: emsdk_env.bat
    ```
-2. Build: `./build.sh` → writes `web/ortho.js` and `web/ortho.wasm`. Commit both; CI checks that they match a fresh build.
+2. Build: `./build.sh` → writes `web/ortho.js` and `web/ortho.wasm`. Commit both; CI warns if they differ from a fresh build.
 3. Test (needs only g++): `./build_native_tests.sh`. It prints PASS or FAIL for every check and exits with 1 on a failure.
    On Windows, run the scripts in Git Bash or WSL.
 
@@ -139,10 +139,10 @@ input, 200 and 20,000 nested `sin`, towers of `^x`), which are refused with a me
 
 ## Verification and typesetting
 
-- Each result has a `verification` object: `method` is `symbolic` (the product simplified to `-1`; `against` says whether
-  the trajectory slope came from the closed form or the orthogonal equation), `numeric` (largest `maxDeviation` of
-  slope product from -1 over `samples` points, `skippedSamples` left out where a slope is steeper than 5, accepted
-  below `tolerance` 0.1; this is a measurement, not a proof) or `axes` (horizontal against vertical lines).
+- Each result has a `verification` object: `method` is `symbolic` (there is a closed form, and the family's slope times the
+  closed form's slope simplified to `-1`), `numeric` (the largest |cos θ| between the two directions, `maxDeviation`,
+  over `samples` points; singular points and sharp bends are left out and counted in `skippedSamples`; accepted below
+  `tolerance` 0.02, about 1.1°; this is a measurement, not a proof) or `axes` (horizontal against vertical lines).
 - Each step has `math` (plain text), `tex` (LaTeX, empty for a sentence-only step) and `say` (plain English).
 - KaTeX is vendored, not loaded from a CDN, and the page's content security policy is unchanged (no
   `unsafe-inline`, no `unsafe-eval`): `katex.render` builds DOM nodes and sets styles through the DOM, which

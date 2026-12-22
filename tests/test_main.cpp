@@ -209,6 +209,22 @@ int main() {
               "verification: numeric check of (x-c)^2 + y^2 = 1 has samples and a small reported deviation",
               "samples " + field(n, "samples") + ", maxDeviation " + field(n, "maxDeviation"));
         check(field(n, "skippedSamples") != "", "verification: numeric check reports how many points it skipped");
+        // families whose trajectories pass through steep or vertical points: the angle is right even where a slope is not usable
+        for (const char* eq : {"x^2 + y^2 = 2cx", "x^2 + y^2 = 2cy", "x^3 + y^3 = 3cxy"}) {
+            std::string k = runSimulation(base("implicit", eq));
+            check(field(k, "holds") == "true" && std::stoi(field(k, "samples")) >= 10, std::string("verification: ") + eq + " is confirmed",
+                  "holds " + field(k, "holds") + ", samples " + field(k, "samples") + ", maxDeviation " + field(k, "maxDeviation"));
+        }
+        // no closed form: a slope times its own -1/slope is always -1, so that must never be reported as an exact proof
+        struct Open { const char* type; const char* eq; } open[] = {
+            {"explicit", "y = abs(x) + c"}, {"explicit", "y = c + sin(x)"}, {"implicit", "x^2 - y^2 = c"}, {"explicit", "y = c sqrt(x)"}};
+        for (const Open& o : open) {
+            std::string k = runSimulation(base(o.type, o.eq));
+            bool exact = field(k, "method") == "\"symbolic\"";
+            check(!exact || field(k, "against") == "\"the closed form\"", std::string("verification: ") + o.eq + " is exact only against a closed form",
+                  "method " + field(k, "method") + ", against " + field(k, "against"));
+            check(field(k, "holds") == "true", std::string("verification: ") + o.eq + " is confirmed", "maxDeviation " + field(k, "maxDeviation"));
+        }
     }
 
     // ---- A3: every step carries LaTeX (ASCII, balanced braces) and a plain-English reading ----

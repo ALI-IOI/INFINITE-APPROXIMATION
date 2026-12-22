@@ -71,7 +71,7 @@ Ptr ClosedFormSolver::integrate(const Term& t, int var) const {
     return mul(div(k, num((n + 1) * a)), pow(base, num(n + 1)));
 }
 
-bool ClosedFormSolver::verify(const Ptr& G, const Ptr& ortho, const Box& view) const {
+int ClosedFormSolver::verify(const Ptr& G, const Ptr& ortho, const Box& view) const {
     Ptr Gx = Differentiator::partial(G, X), Gy = Differentiator::partial(G, Y);
     int good = 0;
     for (int i = 1; i <= 80; ++i) {
@@ -80,10 +80,10 @@ bool ClosedFormSolver::verify(const Ptr& G, const Ptr& ortho, const Box& view) c
         Env env(x, y, 0);
         double o = ortho->eval(env), s = -Gx->eval(env) / Gy->eval(env);
         if (!std::isfinite(o) || !std::isfinite(s) || std::fabs(o) > 1e6) continue;
-        if (std::fabs(o - s) > 1e-6 * (1 + std::fabs(o))) return false;
+        if (std::fabs(o - s) > 1e-6 * (1 + std::fabs(o))) return 0;
         ++good;
     }
-    return good >= 5;
+    return good >= 5 ? good : 0;
 }
 
 ClosedFormSolver::Nice ClosedFormSolver::niceForm(const Ptr& G) const {
@@ -201,7 +201,8 @@ ClosedForm ClosedFormSolver::solve(const FamilyAnalyzer& fa, const Box& view) co
                        "\\int " + withDifferentialTex(invQ, "dy") + " = \\int " + withDifferentialTex(P, "dx") +
                            " \\;\\Rightarrow\\; " + Iy->tex() + " = " + Ix->tex() + " + K"});
     Ptr G = Simplifier::simplify(sub(Iy, Ix));
-    if (!verify(G, fa.ortho, view)) {
+    const int points = verify(G, fa.ortho, view);
+    if (!points) {
         r.steps.push_back({"Solve", "The integrated form did not pass the program's check, so it is not shown. " + rk4});
         return r;
     }
@@ -211,8 +212,8 @@ ClosedForm ClosedFormSolver::solve(const FamilyAnalyzer& fa, const Box& view) co
     r.resultTex = nice.tex;
     r.G = G;
     r.steps.push_back({"Orthogonal trajectories (closed form)", r.result, r.resultTex});
-    r.steps.push_back({"Check", "Differentiating the answer gives back the orthogonal equation at 80 test points "
-                                "(checked by the program)."});
+    r.steps.push_back({"Check", "Differentiating the answer gives back the orthogonal equation at " + std::to_string(points) +
+                                " test points (checked by the program)."});
     return r;
 }
 
@@ -243,6 +244,9 @@ void RK4Tracer::traceOneWay(double x, double y, double c, double sign, std::vect
         if (!field(x + h / 2 * k1x, y + h / 2 * k1y, c, k1x, k1y, k2x, k2y)) return;
         if (!field(x + h / 2 * k2x, y + h / 2 * k2y, c, k2x, k2y, k3x, k3y)) return;
         if (!field(x + h * k3x, y + h * k3y, c, k3x, k3y, k4x, k4y)) return;
+        // The direction swings by more than ~40° within one step: a corner of the family (y = |x| + c at x = 0). There is
+        // no trajectory across it, and going on would zigzag along the corner line.
+        if (k1x * k4x + k1y * k4y < 0.77) return;
         double nx = x + h / 6 * (k1x + 2 * k2x + 2 * k3x + k4x);
         double ny = y + h / 6 * (k1y + 2 * k2y + 2 * k3y + k4y);
         double sx = nx - x, sy = ny - y, len = std::hypot(sx, sy);
