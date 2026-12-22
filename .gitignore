@@ -3,3 +3,4 @@ tests/run_tests.exe
 build/
 *.o
 .claude/
+scene/node_modules/

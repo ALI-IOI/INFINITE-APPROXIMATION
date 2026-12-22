@@ -55,6 +55,7 @@ public:
     virtual double eval(const Env& env) const = 0;   // numeric value
     virtual Ptr derive(int var) const = 0;           // partial derivative
     virtual std::string str() const = 0;             // readable text
+    virtual std::string tex() const = 0;             // LaTeX (ASCII only), for the page to typeset
     virtual int prec() const = 0;                    // precedence for printing
     virtual bool dependsOn(int var) const = 0;       // does it contain var?
     virtual Ptr substitute(int var, const Ptr& with) const = 0;  // replace var
@@ -70,6 +71,7 @@ public:
     double eval(const Env&) const override { return value; }
     Ptr derive(int) const override;
     std::string str() const override;
+    std::string tex() const override;
     int prec() const override;
     bool dependsOn(int) const override { return false; }
     Ptr substitute(int, const Ptr&) const override;
@@ -84,6 +86,7 @@ public:
     double eval(const Env& env) const override { return env.v[index]; }
     Ptr derive(int var) const override;
     std::string str() const override { return name; }
+    std::string tex() const override { return name; }
     int prec() const override { return P_ATOM; }
     bool dependsOn(int var) const override { return var == index; }
     Ptr substitute(int var, const Ptr& with) const override;
@@ -98,6 +101,7 @@ public:
     double eval(const Env& env) const override { return -a->eval(env); }
     Ptr derive(int var) const override;
     std::string str() const override;
+    std::string tex() const override;
     int prec() const override { return P_NEG; }
     bool dependsOn(int var) const override { return a->dependsOn(var); }
     Ptr substitute(int var, const Ptr& with) const override;
@@ -117,6 +121,7 @@ protected:
 class Add : public Binary {
 public:
     using Binary::Binary;
+    std::string tex() const override;
     Kind kind() const override { return Kind::Add; }
     double eval(const Env& e) const override { return l->eval(e) + r->eval(e); }
     Ptr derive(int var) const override;
@@ -129,6 +134,7 @@ protected:
 class Sub : public Binary {
 public:
     using Binary::Binary;
+    std::string tex() const override;
     Kind kind() const override { return Kind::Sub; }
     double eval(const Env& e) const override { return l->eval(e) - r->eval(e); }
     Ptr derive(int var) const override;
@@ -141,6 +147,7 @@ protected:
 class Mul : public Binary {
 public:
     using Binary::Binary;
+    std::string tex() const override;
     Kind kind() const override { return Kind::Mul; }
     double eval(const Env& e) const override { return l->eval(e) * r->eval(e); }
     Ptr derive(int var) const override;
@@ -154,6 +161,7 @@ protected:
 class Div : public Binary {
 public:
     using Binary::Binary;
+    std::string tex() const override;
     Kind kind() const override { return Kind::Div; }
     double eval(const Env& e) const override { return l->eval(e) / r->eval(e); }
     Ptr derive(int var) const override;
@@ -166,6 +174,7 @@ protected:
 class Pow : public Binary {
 public:
     using Binary::Binary;
+    std::string tex() const override;
     Kind kind() const override { return Kind::Pow; }
     double eval(const Env& e) const override;
     Ptr derive(int var) const override;
@@ -186,6 +195,7 @@ public:
     double eval(const Env& env) const override;
     Ptr derive(int var) const override;
     std::string str() const override;
+    std::string tex() const override;
     int prec() const override { return name == "exp" ? P_POW : P_ATOM; }
     bool dependsOn(int var) const override { return a->dependsOn(var); }
     Ptr substitute(int var, const Ptr& with) const override;
@@ -213,5 +223,7 @@ bool isNum(const Ptr& p);             // is p a plain (unnamed) number?
 
 // Turns a double into short text: 2, -3, 1/2, 0.125, ...
 std::string formatNumber(double v);
+// The same number as LaTeX: 2, -3, rac{1}{2}, 0.125, 1.5	imes10^{-5}
+std::string texNumber(double v);
 
 }  // namespace ot

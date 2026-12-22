@@ -64,6 +64,12 @@ Not sure? Click one of the **Examples**: it fills the form and draws the graph a
   graph. **Download PNG** saves the picture; **Download SVG** saves it as a vector drawing.
 - **Perpendicularity check:** the program finds the crossings of the two families and measures the angle.
   A largest |cos θ| near 0 means the tangents meet at 90°.
+- **Verification by substitution** (next to the check, under the graph): the slope of the family times the slope of the
+  trajectories must be −1. "Exact" means the program multiplied and simplified the two slopes to −1. "Numerical"
+  means it measured the product at points along the drawn curves and reports the largest difference from −1 and
+  how many points it skipped; it is a measurement, not a proof.
+- **Steps** are typeset as mathematics. The maths font loads a moment after the first result; until then (or if it
+  cannot load) the steps show as plain text. Screen readers get a plain-English reading of every step.
 
 ## 5. Understand the code
 

@@ -1,14 +1,14 @@
 <!DOCTYPE html>
-<html lang="en" data-accent="teal">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
-<title>INFINITE-APPROXIMATION: orthogonal trajectories</title>
+<title>Infinite Approximation: orthogonal trajectories</title>
 <meta name="description" content="Type a family of curves and see its orthogonal trajectories. All the mathematics is written in C++ and runs in the browser as WebAssembly.">
 <meta name="author" content="Mohammad Ali Gazi (Rihito)">
-<meta name="theme-color" content="#F4EFE6">
+<meta name="theme-color" content="#07120E">
 <link rel="canonical" href="https://ali-ioi.github.io/INFINITE-APPROXIMATION/">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://ali-ioi.github.io/INFINITE-APPROXIMATION/">
@@ -17,11 +17,11 @@
 <meta property="og:image" content="https://ali-ioi.github.io/INFINITE-APPROXIMATION/web/og-image.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="The family y = c x squared in teal and its orthogonal trajectories, a set of ellipses, drawn on a grid.">
+<meta property="og:image:alt" content="Orthogonal trajectories drawn as green serpents over a silver family of parabolas, with the input form on the right.">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://ali-ioi.github.io/INFINITE-APPROXIMATION/web/og-image.png">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230E6E62'/%3E%3Ccircle cx='16' cy='11' r='5' fill='%23F4EFE6'/%3E%3Cpath d='M6 20c2-1.5 4 1.5 6 0s4-1.5 6 0 4 1.5 6 0M9 24c2-1.2 3 1.2 5 0s3-1.2 5 0 3 1.2 4 0' fill='none' stroke='%23F4EFE6' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E">
-<link rel="preload" href="web/ds/fonts/newsreader.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="icon" href="web/icon.svg" type="image/svg+xml">
+<link rel="preload" href="web/fonts/marcellus.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="web/ds/rihito.css">
 <link rel="stylesheet" href="web/app.css">
 <script src="web/app.js" defer></script>
@@ -29,7 +29,7 @@
 <body class="r">
 <a class="r-skip" href="#main">Skip to the calculator</a>
 <header class="r-header"><div class="r-wrap">
-  <a class="r-brand" href="https://ali-ioi.github.io/">Rihito <span class="r-label">ALI-IOI</span></a>
+  <a class="r-brand" href="https://ali-ioi.github.io/">Rihito</a>
   <nav class="r-nav" aria-label="Main">
     <a href="https://github.com/ALI-IOI/INFINITE-APPROXIMATION">Source</a>
     <button type="button" class="theme-btn" id="theme-btn" aria-label="Switch between the light and the dark theme">
@@ -40,13 +40,17 @@
   </nav>
 </div></header>
 
-<main id="main" class="r-wrap app">
-  <div class="app-head">
-    <p class="r-label">C++ compiled to WebAssembly</p>
-    <h1>INFINITE-APPROXIMATION</h1>
-    <p class="lede">Type a family of curves and see its orthogonal trajectories: the program differentiates the family, eliminates the parameter, solves the orthogonal equation and checks every crossing for a right angle.</p>
+<div class="lair">
+  <div class="r-wrap lair-in">
+    <div class="app-head">
+      <h1>Infinite Approximation</h1>
+      <p class="lede">Type a family of curves and see its orthogonal trajectories: the program differentiates the family, eliminates the parameter, solves the orthogonal equation and measures the angle where the curves cross.</p>
+    </div>
   </div>
+  <div class="serpent" id="serpent" aria-hidden="true"></div>
+</div>
 
+<main id="main" class="r-wrap app">
   <div class="app-grid">
     <section class="graph-col" aria-label="Graph">
       <div class="r-card graph-card">
@@ -56,19 +60,23 @@
             <span><i id="lg-ort"></i>Orthogonal trajectories <code id="lg-ort-eq">—</code></span>
           </div>
           <div class="tools">
-            <button type="button" class="icon-btn" id="zoom-in" title="Zoom in" aria-label="Zoom in">+</button>
-            <button type="button" class="icon-btn" id="zoom-out" title="Zoom out" aria-label="Zoom out">−</button>
-            <button type="button" class="icon-btn" id="replay" title="Play the animation again" aria-label="Replay the animation">▶</button>
+            <button type="button" class="icon-btn" id="zoom-in" title="Zoom in" aria-label="Zoom in"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+            <button type="button" class="icon-btn" id="zoom-out" title="Zoom out" aria-label="Zoom out"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+            <button type="button" class="icon-btn" id="replay" title="Play the animation again" aria-label="Replay the animation"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l11 7-11 7z"/></svg></button>
             <button type="button" class="icon-btn" id="reset" title="Reset the view">Reset</button>
+            <button type="button" class="icon-btn mode" id="mode3d" hidden>3D view</button>
           </div>
         </div>
         <div class="plot" id="plot">
           <canvas id="cv" role="img" aria-label="Graph of the family of curves and its orthogonal trajectories"></canvas>
           <div class="loading" id="loading">Loading the C++ engine…</div>
-          <div class="hint" aria-hidden="true">Drag to move · wheel or pinch to zoom</div>
+          <div class="hint" id="hint" aria-hidden="true">Drag to move · wheel or pinch to zoom</div>
         </div>
         <div class="bar bar-foot">
-          <p class="check" id="check">The perpendicularity check appears here after a simulation.</p>
+          <div class="foot-text">
+            <p class="check" id="check">The perpendicularity check appears here after a simulation.</p>
+            <p class="verify" id="verify" hidden></p>
+          </div>
           <div class="tools">
             <button type="button" class="r-btn r-btn--quiet small-btn" id="copy-link" disabled>Copy link</button>
             <button type="button" class="r-btn r-btn--quiet small-btn" id="save-png" disabled>Download PNG</button>
@@ -82,8 +90,25 @@
       <section class="r-card panel" aria-labelledby="form-title">
         <h2 id="form-title">Family of curves</h2>
         <form id="form" novalidate autocomplete="off">
+          <div class="field">
+            <p class="lbl" id="examples-label">Start with an example</p>
+            <div class="examples" id="examples" role="group" aria-labelledby="examples-label"></div>
+          </div>
+
+          <div class="field">
+            <label for="eq">Equation of the family</label>
+            <input type="text" id="eq" class="r-input eq" value="y = c x^2" maxlength="300" spellcheck="false" autocapitalize="off" aria-describedby="eq-help eq-err">
+            <p class="help" id="eq-help">Use x, y, the parameter, numbers (1e-3 is 0.001), + − * / ^ ( ), pi, e and sin, cos, tan, exp, ln, sqrt. Write 2x for 2·x.</p>
+            <div class="r-error eq-err" id="eq-err" aria-live="assertive"></div>
+          </div>
+
+          <button type="submit" class="r-btn sim" id="simulate" disabled>Simulate</button>
+          <p class="status" id="status" role="status" aria-live="polite"></p>
+
+          <details class="tuning" id="tuning">
+            <summary>Fine tuning: parameter, range, number of curves, colours</summary>
           <fieldset class="field">
-            <legend class="lbl"><span class="num">1</span>Type of equation</legend>
+            <legend class="lbl">Type of equation</legend>
             <div class="seg">
               <label><input type="radio" name="type" value="explicit" checked>Explicit<br>y = f(x, c)</label>
               <label><input type="radio" name="type" value="implicit">Implicit<br>F(x, y, c) = 0</label>
@@ -92,32 +117,25 @@
           </fieldset>
 
           <div class="field">
-            <label for="eq"><span class="num">2</span>Equation of the family</label>
-            <input type="text" id="eq" class="r-input eq" value="y = c x^2" maxlength="300" spellcheck="false" autocapitalize="off" aria-describedby="eq-help eq-err">
-            <p class="help" id="eq-help">Use x, y, the parameter, numbers (1e-3 is 0.001), + − * / ^ ( ), pi, e and sin, cos, tan, exp, ln, sqrt. Write 2x for 2·x.</p>
-            <div class="r-error eq-err" id="eq-err" aria-live="assertive"></div>
-          </div>
-
-          <div class="field">
-            <label for="param"><span class="num">3</span>Name of the parameter</label>
+            <label for="param">Name of the parameter</label>
             <input type="text" id="param" class="r-input" value="c" maxlength="3" spellcheck="false" autocapitalize="off" aria-describedby="param-help">
             <p class="help" id="param-help">One letter (usually c or k), not x, y or e.</p>
           </div>
 
           <div class="field">
-            <label for="cvals"><span class="num">4</span>Values of the parameter</label>
+            <label for="cvals">Values of the parameter</label>
             <input type="text" id="cvals" class="r-input" value="-3 to 3" maxlength="300" spellcheck="false" aria-describedby="cvals-help">
             <p class="help" id="cvals-help">A range such as <b>-3 to 3</b>, or a list such as <b>1, 2, 4</b>.</p>
           </div>
 
           <div class="field">
-            <label for="ncurves"><span class="num">5</span>Number of curves (for a range)</label>
+            <label for="ncurves">Number of curves (for a range)</label>
             <input type="number" id="ncurves" class="r-input" value="7" min="1" max="40" inputmode="numeric" aria-describedby="ncurves-help">
             <p class="help" id="ncurves-help">1 to 40 curves, evenly spaced over the range.</p>
           </div>
 
           <fieldset class="field">
-            <legend class="lbl"><span class="num">6</span>View range</legend>
+            <legend class="lbl">View range</legend>
             <div class="grid2">
               <div><label for="xmin">x min</label><input type="text" id="xmin" class="r-input" value="-5" maxlength="40" inputmode="decimal"></div>
               <div><label for="xmax">x max</label><input type="text" id="xmax" class="r-input" value="5" maxlength="40" inputmode="decimal"></div>
@@ -128,26 +146,19 @@
           </fieldset>
 
           <div class="field">
-            <label for="ntraj"><span class="num">7</span>Number of orthogonal curves</label>
+            <label for="ntraj">Number of orthogonal curves</label>
             <input type="number" id="ntraj" class="r-input" value="12" min="1" max="60" inputmode="numeric" aria-describedby="ntraj-help">
             <p class="help" id="ntraj-help">1 to 60 trajectories (optional, default 12).</p>
           </div>
 
           <fieldset class="field">
-            <legend class="lbl"><span class="num">8</span>Colours (optional)</legend>
+            <legend class="lbl">Colours (optional)</legend>
             <div class="colors">
-              <label><input type="color" id="col-fam" value="#0e6e62">Family</label>
-              <label><input type="color" id="col-ort" value="#1b1a17">Trajectories</label>
+              <label><input type="color" id="col-fam" value="#c3ccc8">Family</label>
+              <label><input type="color" id="col-ort" value="#35b07c">Trajectories</label>
             </div>
           </fieldset>
-
-          <div class="field">
-            <p class="lbl" id="examples-label">Examples: click one to fill the form</p>
-            <div class="examples" id="examples" role="group" aria-labelledby="examples-label"></div>
-          </div>
-
-          <button type="submit" class="r-btn sim" id="simulate" disabled>Simulate</button>
-          <p class="status" id="status" role="status" aria-live="polite"></p>
+          </details>
         </form>
       </section>
 

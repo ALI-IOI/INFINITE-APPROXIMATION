@@ -33,7 +33,10 @@ struct Polyline {
 // One line of the derivation shown under the graph.
 struct Step {
     std::string title;
-    std::string math;
+    std::string math;      // plain text (what the page shows if it cannot typeset)
+    std::string tex;       // the same step as LaTeX (ASCII); empty for a step that is only a sentence
+    std::string say;       // plain-English reading for screen readers (filled in by the API)
+    Step(std::string t, std::string m, std::string x = "") : title(std::move(t)), math(std::move(m)), tex(std::move(x)) {}
 };
 
 // Halton low-discrepancy sequence: evenly spread "random-looking" numbers in [0,1).

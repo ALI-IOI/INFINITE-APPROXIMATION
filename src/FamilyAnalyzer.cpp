@@ -16,6 +16,12 @@ std::string wrap(const Ptr& p) {
     std::string s = p->str();
     return (p->prec() <= P_ADD || p->prec() == P_NEG) ? "(" + s + ")" : s;
 }
+std::string wrapTex(const Ptr& p) {
+    std::string s = p->tex();
+    return (p->prec() <= P_ADD || p->prec() == P_NEG) ? "\\left(" + s + "\\right)" : s;
+}
+const std::string kSo = " \\;\\Rightarrow\\; ";   // the arrow between two parts of one step
+const std::string kDyDx = "\\frac{dy}{dx}";
 bool isZero(const Ptr& p) { return isNum(p, 0); }
 }  // namespace
 
@@ -61,22 +67,26 @@ void FamilyAnalyzer::deriveSymbolically(const Equation& eq) {
 
     // ---- Step 1: the family ----
     if (isExplicit_)
-        steps.push_back({"Family of curves (parameter " + c + ")", "y = " + Simplifier::simplify(explicitRhs_)->str()});
+        steps.push_back({"Family of curves (parameter " + c + ")", "y = " + Simplifier::simplify(explicitRhs_)->str(),
+                         "y = " + Simplifier::simplify(explicitRhs_)->tex()});
     else
         steps.push_back({"Family of curves (parameter " + c + ")",
-                         Simplifier::simplify(eq.lhs)->str() + " = " + Simplifier::simplify(eq.rhs)->str()});
+                         Simplifier::simplify(eq.lhs)->str() + " = " + Simplifier::simplify(eq.rhs)->str(),
+                         Simplifier::simplify(eq.lhs)->tex() + " = " + Simplifier::simplify(eq.rhs)->tex()});
 
     // ---- Step 2: differentiate with respect to x ----
     if (isExplicit_) {
         slopeWithC = Differentiator::partial(explicitRhs_, X);
-        steps.push_back({"Differentiate with respect to x", "dy/dx = " + slopeWithC->str()});
+        steps.push_back({"Differentiate with respect to x", "dy/dx = " + slopeWithC->str(), kDyDx + " = " + slopeWithC->tex()});
     } else if (verticalFamily) {
         steps.push_back({"Differentiate with respect to x",
-                         "∂F/∂y = 0, so every curve is a vertical line x = constant (dx/dy = 0)."});
+                         "∂F/∂y = 0, so every curve is a vertical line x = constant (dx/dy = 0).",
+                         "\\frac{\\partial F}{\\partial y} = 0 \\quad \\Rightarrow \\quad x = \\text{constant}"});
     } else {
         slopeWithC = Simplifier::simplify(neg(div(Fx, Fy)));
         steps.push_back({"Differentiate with respect to x (implicit differentiation)",
-                         wrap(Fx) + " + " + wrap(Fy) + "·dy/dx = 0   ⇒   dy/dx = " + slopeWithC->str()});
+                         wrap(Fx) + " + " + wrap(Fy) + "·dy/dx = 0   ⇒   dy/dx = " + slopeWithC->str(),
+                         wrapTex(Fx) + " + " + wrapTex(Fy) + " \\, " + kDyDx + " = 0" + kSo + kDyDx + " = " + slopeWithC->tex()});
     }
 
     // ---- Step 3: eliminate the parameter ----
@@ -86,11 +96,13 @@ void FamilyAnalyzer::deriveSymbolically(const Equation& eq) {
         Ptr A = Simplifier::simplify(F->substitute(C, num(0)));
         cExpr = Simplifier::simplify(neg(div(A, Fc)));
         if (verticalFamily) {
-            steps.push_back({"Eliminate " + c, c + " = " + cExpr->str() + "   (no slope needed: the curves are vertical lines)"});
+            steps.push_back({"Eliminate " + c, c + " = " + cExpr->str() + "   (no slope needed: the curves are vertical lines)",
+                             c + " = " + cExpr->tex()});
         } else {
             slope = Simplifier::simplify(slopeWithC->substitute(C, cExpr));
             steps.push_back({"Eliminate " + c + " → differential equation of the family",
-                             "From the family: " + c + " = " + cExpr->str() + "   ⇒   dy/dx = " + slope->str()});
+                             "From the family: " + c + " = " + cExpr->str() + "   ⇒   dy/dx = " + slope->str(),
+                             c + " = " + cExpr->tex() + kSo + kDyDx + " = " + slope->tex()});
         }
     } else {
         std::string s = slopeWithC ? slopeWithC->str() : "(vertical)";
@@ -102,16 +114,20 @@ void FamilyAnalyzer::deriveSymbolically(const Equation& eq) {
     // ---- Step 4: orthogonal differential equation ----
     const std::string title = "Orthogonal trajectories: replace dy/dx by −1/(dy/dx)";
     if (horizontalFamily) {
-        steps.push_back({title, "dy/dx = 0 for the family, and −1/0 is undefined: the trajectories are vertical, dx/dy = 0."});
+        steps.push_back({title, "dy/dx = 0 for the family, and −1/0 is undefined: the trajectories are vertical, dx/dy = 0.",
+                         kDyDx + " = 0 \\quad \\Rightarrow \\quad \\frac{dx}{dy} = 0"});
     } else if (verticalFamily) {
         ortho = num(0);
-        steps.push_back({title, "The family is vertical (dx/dy = 0), so the trajectories are horizontal: dy/dx = 0."});
+        steps.push_back({title, "The family is vertical (dx/dy = 0), so the trajectories are horizontal: dy/dx = 0.",
+                         "\\frac{dx}{dy} = 0 \\quad \\Rightarrow \\quad " + kDyDx + " = 0"});
     } else if (linearInC) {
         ortho = Simplifier::simplify(div(num(-1), slope));
-        steps.push_back({title, "dy/dx = −1/(" + slope->str() + ")   ⇒   dy/dx = " + ortho->str()});
+        steps.push_back({title, "dy/dx = −1/(" + slope->str() + ")   ⇒   dy/dx = " + ortho->str(),
+                         kDyDx + " = -\\frac{1}{" + slope->tex() + "}" + kSo + kDyDx + " = " + ortho->tex()});
     } else {
         Ptr o = Simplifier::simplify(div(Fy, Fx));
-        steps.push_back({title, "dy/dx = −1/(" + slopeWithC->str() + ") = " + o->str() + "   (" + c + " from step 3)"});
+        steps.push_back({title, "dy/dx = −1/(" + slopeWithC->str() + ") = " + o->str() + "   (" + c + " from step 3)",
+                         kDyDx + " = -\\frac{1}{" + slopeWithC->tex() + "} = " + o->tex() + " \\quad \\text{(" + c + " from step 3)}"});
     }
 }
 

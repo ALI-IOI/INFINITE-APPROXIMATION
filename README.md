@@ -1,6 +1,6 @@
 # INFINITE-APPROXIMATION
 
-![The family y = c x² in teal and its orthogonal trajectories, a set of ellipses, with the input form on the right](web/og-image.png)
+![Orthogonal trajectories drawn as green serpents over a silver family of parabolas, with the input form on the right](web/og-image.png)
 
 **Type a family of curves and see its orthogonal trajectories.**
 
@@ -17,7 +17,15 @@ You type a one-parameter family of curves, such as `y = c x^2`, and the tool:
 4. solves it in closed form when the equation is separable (and checks the answer), or numerically with RK4,
 5. draws both families on a Desmos-style graph that you can zoom and pan, with an animation
    (symmetric families get symmetric trajectories, and closed trajectories such as ellipses are drawn whole),
-6. measures the angle at every crossing to confirm the curves are perpendicular.
+6. measures the angle at every crossing to confirm the curves are perpendicular,
+7. **verifies by substitution** that the slope of the family times the slope of the trajectories is −1: exactly
+   (substitute, simplify, get −1) when the algebra allows it, otherwise measured at sample points along the
+   trajectories, with the largest deviation and the number of skipped points reported. Method:
+   [Wolfram MathWorld, Orthogonal Trajectory](https://mathworld.wolfram.com/OrthogonalTrajectory.html) (the wording here is our own),
+8. shows the derivation steps as typeset mathematics (KaTeX), each with a plain-English reading for screen readers.
+
+9. shows the result in **3D**, where every trajectory is a scaled serpent lying on its curve, or as the flat graph (button above the plot).
+   The points are the same ones from the C++ engine. Without WebGL 2, or with reduced motion or Save-Data, the flat graph is the default.
 
 Also: a **Copy link** button (the inputs are kept in the address, so the link opens the same graph),
 **Download PNG** and **Download SVG**, light and dark themes, and numbers in scientific notation (`1e-3`).
@@ -31,10 +39,14 @@ JavaScript (`web/app.js`) only reads the input boxes, sends them to the engine a
 ```
 index.html          the page (GitHub Pages serves it from the repository root)
 web/app.js          page script: form, worker calls, drawing, link and downloads
-web/app.css         page layout on top of the shared design system
+web/app.css         the serpent-house look and layout, on top of the base components in web/ds/
+web/serpent.js      the 3D serpents and 3D plot, bundled with three.js (built from scene/)
+web/serpent.glb     the serpent's head, modelled by scene/serpent.py in Blender; web/serpent.webp is its still picture
+scene/              source of the 3D part: `cd scene && npm ci && npm run build`
 web/worker.js       Web Worker that loads the engine and calls simulate()
 web/ortho.js        Emscripten loader      } built by build.sh, committed
 web/ortho.wasm      the C++ engine          }
+web/vendor/katex/   KaTeX 0.19.1 (MIT): min.js, min.css, woff2 fonts, LICENSE; loaded only when steps are shown
 web/ds/             Rihito design system (rihito.css + self-hosted fonts, SIL OFL), synced from ALI-IOI.github.io/ds
 web/og-image.png    preview image for links (a screenshot of the app)
 src/                C++ source (all the logic)
@@ -48,12 +60,14 @@ src/                C++ source (all the logic)
   CurveGenerator.*    family curves (sampling / marching squares), trajectories, perpendicularity check
   Validator.*         checks every input box
   Api.*               simulate(): runs everything and returns JSON to the page
+  Verifier.*          verification by substitution: slope product = -1 (symbolic, else numeric)
+  Reading.*           plain-English reading of a step, for screen readers
   Types.h             small shared types (Box, Polyline, Step)
 tests/test_main.cpp native tests (assertions): examples, invalid and hostile inputs
 docs/Code-Walkthrough.md  plain-English explanation of every file and function
 build.sh            builds web/ortho.js and web/ortho.wasm with Emscripten
 build_native_tests.sh  builds and runs the tests with g++
-.github/workflows/ci.yml  native tests, Emscripten build (must match the committed files), html-validate
+.github/workflows/ci.yml  native tests, Emscripten build (warns if the committed files differ), html-validate
 ```
 
 ## Use it
@@ -75,7 +89,7 @@ Works in current Chrome/Edge, Firefox and Safari (15+) on desktop and mobile. Mo
    ./emsdk activate 7.0.0
    source ./emsdk_env.sh        # on Windows: emsdk_env.bat
    ```
-2. Build: `./build.sh` → writes `web/ortho.js` and `web/ortho.wasm`. Commit both; CI checks that they match a fresh build.
+2. Build: `./build.sh` → writes `web/ortho.js` and `web/ortho.wasm`. Commit both; CI warns if they differ from a fresh build.
 3. Test (needs only g++): `./build_native_tests.sh`. It prints PASS or FAIL for every check and exits with 1 on a failure.
    On Windows, run the scripts in Git Bash or WSL.
 
@@ -115,7 +129,7 @@ points, at the crossing itself) and the exact tangent of the family curve. 0 wou
 check skips crossings at singular points. These are points where every curve of the family
 meets, such as the origin for y = c x², or points where the slope is undefined.
 
-The test program (48 checks) also covers 17 invalid inputs, each with a clear message such as
+The test program (84 checks) also covers verification by substitution (symbolic, numeric and line families), the LaTeX and readings of the steps, and 17 invalid inputs, each with a clear message such as
 `Invalid information: Division by zero at position 6.` for `y = c/0`, and hostile inputs (an 805-character
 input, 200 and 20,000 nested `sin`, towers of `^x`), which are refused with a message in milliseconds.
 
@@ -129,7 +143,23 @@ input, 200 and 20,000 nested `sin`, towers of `^x`), which are refused with a me
   with 40 curves); in the browser they are stopped after 4 seconds.
 - Polar families (r, θ) are not supported. Type them in x and y instead.
 
+## Verification and typesetting
+
+- Each result has a `verification` object: `method` is `symbolic` (there is a closed form, and the family's slope times the
+  closed form's slope simplified to `-1`), `numeric` (the largest |cos θ| between the two directions, `maxDeviation`,
+  over `samples` points; singular points and sharp bends are left out and counted in `skippedSamples`; accepted below
+  `tolerance` 0.02, about 1.1°; this is a measurement, not a proof) or `axes` (horizontal against vertical lines).
+- Each step has `math` (plain text), `tex` (LaTeX, empty for a sentence-only step) and `say` (plain English).
+- KaTeX is vendored, not loaded from a CDN, and the page's content security policy is unchanged (no
+  `unsafe-inline`, no `unsafe-eval`): `katex.render` builds DOM nodes and sets styles through the DOM, which
+  `style-src 'self'` allows. It is fetched only after the first result is shown (about 343 KB for the files a typical
+  page uses). If it cannot load, the plain text stays. Only the woff2 fonts are vendored; the stylesheet lists woff
+  and ttf as fallbacks that browsers with WebAssembly support never request.
+- The vendored files are the unmodified `dist/` files of the npm package `katex@0.19.1` (sha256 of `katex.min.js`
+  `fa140498...74bc`, of `katex.min.css` `00e0b094...4dcf`); `LICENSE` is the MIT licence of that release.
+  The release ships no separate licence file for the fonts.
+
 ## Licence
 
-MIT, see [LICENSE](LICENSE). The fonts in `web/ds/fonts/` (Newsreader, JetBrains Mono) are under the
-SIL Open Font License 1.1 (`web/ds/fonts/OFL-*.txt`).
+MIT, see [LICENSE](LICENSE). KaTeX in `web/vendor/katex/` is MIT (Khan Academy and contributors, `web/vendor/katex/LICENSE`). three.js inside `web/serpent.js` is MIT (`web/vendor/three-LICENSE.txt`). The serpent artwork is original. The fonts Marcellus (`web/fonts/`) and Newsreader and JetBrains Mono (`web/ds/fonts/`) are under the
+SIL Open Font License 1.1 (`OFL-*.txt` beside them).

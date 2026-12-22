@@ -10,6 +10,7 @@
 
 #include "../src/Api.h"
 #include "../src/Parser.h"
+#include "../src/Reading.h"
 
 using namespace ot;
 
@@ -17,6 +18,24 @@ static std::string field(const std::string& json, const std::string& key) {
     std::smatch m;
     std::regex re("\"" + key + "\":(\"(?:[^\"\\\\]|\\\\.)*\"|[^,}\\]]*)");
     return std::regex_search(json, m, re) ? m[1].str() : "";
+}
+
+// Every value of a key, in order (steps repeat the keys "title", "math", "tex", "say").
+static std::vector<std::string> allOf(const std::string& json, const std::string& key) {
+    std::vector<std::string> out;
+    std::regex re("\"" + key + "\":(\"(?:[^\"\\\\]|\\\\.)*\")");
+    for (std::sregex_iterator it(json.begin(), json.end(), re), end; it != end; ++it) out.push_back((*it)[1].str());
+    return out;
+}
+// Removes the quotes and the JSON escapes from a string value.
+static std::string unescape(const std::string& s) {
+    std::string out;
+    bool quoted = s.size() >= 2 && s.front() == '"';
+    for (size_t i = quoted ? 1 : 0; i + (quoted ? 1 : 0) < s.size(); ++i) {
+        if (s[i] == '\\' && i + 1 < s.size()) ++i;
+        out += s[i];
+    }
+    return out;
 }
 
 static int failures = 0, checks = 0;
@@ -156,6 +175,101 @@ int main() {
     check(field(runSimulation(base("explicit", "y = c/0")), "field") == "\"equation\"", "equation errors carry field: equation");
     check(field(runSimulation(Inputs{"explicit", "y = cx^2", "c", "1 to 3", "5", "abc", "5", "-4", "4", "12"}), "field") == "",
           "errors in other boxes carry no field");
+
+    // ---- A1: verification by substitution (slope of the family times slope of the trajectory = -1) ----
+    {
+        struct Case { const char* name; Inputs in; const char* method; };
+        Case cases[] = {
+            {"y = c x^2", base("explicit", "y = c x^2"), "symbolic"},
+            {"x^2 + y^2 = c", base("implicit", "x^2 + y^2 = c", "1 to 16", "6"), "symbolic"},
+            {"xy = c", base("implicit", "xy = c", "-4, -2, -1, 1, 2, 4"), "symbolic"},
+            {"y = c e^x", base("explicit", "y = c e^x", "-2 to 2", "9"), "symbolic"},
+            {"y^2 = 4cx", base("implicit", "y^2 = 4cx", "-2 to 2", "8"), "symbolic"},
+            {"(x-c)^2 + y^2 = 1", base("implicit", "(x-c)^2 + y^2 = 1", "-3 to 3", "7"), "numeric"},
+            {"y = c (horizontal lines)", base("explicit", "y = c"), "axes"},
+            {"x = c (vertical lines)", base("implicit", "x = c"), "axes"},
+        };
+        for (const Case& k : cases) {
+            std::string j = runSimulation(k.in);
+            std::string method = field(j, "method");
+            check(method == std::string("\"") + k.method + "\"" && field(j, "holds") == "true",
+                  std::string("verification: ") + k.name + " is " + k.method,
+                  "method " + method + ", holds " + field(j, "holds"));
+        }
+        std::string j = runSimulation(base("explicit", "y = c x^2"));
+        check(unescape(field(j, "product")) == "-1", "verification: the symbolic product of y = c x^2 is -1", "got " + field(j, "product"));
+        check(field(j, "samples") == "0", "verification: a symbolic proof needs no sample points");
+        std::string eqTex = unescape(field(j, "equationTex")), eqSay = unescape(allOf(j, "say").back());
+        check(eqTex == "\\left(\\frac{2 y}{x}\\right)\\left(-\\frac{x}{2 y}\\right) = -1", "verification: the product is typeset as LaTeX", "got " + eqTex);
+        check(eqSay.find("2 y over x") != std::string::npos && eqSay.find("equals minus 1") != std::string::npos,
+              "verification: the product has a plain-English reading", "got " + eqSay);
+        std::string n = runSimulation(base("implicit", "(x-c)^2 + y^2 = 1", "-3 to 3", "7"));
+        double dev = std::stod(field(n, "maxDeviation"));
+        check(std::stoi(field(n, "samples")) >= 10 && dev >= 0 && dev < 0.1,
+              "verification: numeric check of (x-c)^2 + y^2 = 1 has samples and a small reported deviation",
+              "samples " + field(n, "samples") + ", maxDeviation " + field(n, "maxDeviation"));
+        check(field(n, "skippedSamples") != "", "verification: numeric check reports how many points it skipped");
+        // families whose trajectories pass through steep or vertical points: the angle is right even where a slope is not usable
+        for (const char* eq : {"x^2 + y^2 = 2cx", "x^2 + y^2 = 2cy", "x^3 + y^3 = 3cxy"}) {
+            std::string k = runSimulation(base("implicit", eq));
+            check(field(k, "holds") == "true" && std::stoi(field(k, "samples")) >= 10, std::string("verification: ") + eq + " is confirmed",
+                  "holds " + field(k, "holds") + ", samples " + field(k, "samples") + ", maxDeviation " + field(k, "maxDeviation"));
+        }
+        // no closed form: a slope times its own -1/slope is always -1, so that must never be reported as an exact proof
+        struct Open { const char* type; const char* eq; } open[] = {
+            {"explicit", "y = abs(x) + c"}, {"explicit", "y = c + sin(x)"}, {"implicit", "x^2 - y^2 = c"}, {"explicit", "y = c sqrt(x)"}};
+        for (const Open& o : open) {
+            std::string k = runSimulation(base(o.type, o.eq));
+            bool exact = field(k, "method") == "\"symbolic\"";
+            check(!exact || field(k, "against") == "\"the closed form\"", std::string("verification: ") + o.eq + " is exact only against a closed form",
+                  "method " + field(k, "method") + ", against " + field(k, "against"));
+            check(field(k, "holds") == "true", std::string("verification: ") + o.eq + " is confirmed", "maxDeviation " + field(k, "maxDeviation"));
+        }
+    }
+
+    // ---- A3: every step carries LaTeX (ASCII, balanced braces) and a plain-English reading ----
+    {
+        std::string j = runSimulation(base("explicit", "y = c x^2"));
+        std::string stepsJson = j.substr(0, j.find("\"verification\""));  // the steps come before the verification
+        std::vector<std::string> tex = allOf(stepsJson, "tex"), say = allOf(stepsJson, "say");
+        check(tex.size() == say.size() && tex.size() >= 5, "steps: each step has a tex and a say field",
+              "tex " + std::to_string(tex.size()) + ", say " + std::to_string(say.size()));
+        check(!tex.empty() && unescape(tex[0]) == "y = c x^{2}", "steps: step 1 LaTeX is y = c x^{2}", tex.empty() ? "none" : unescape(tex[0]));
+        check(tex.size() > 1 && unescape(tex[1]).find("\\frac{dy}{dx} = 2 c x") == 0, "steps: step 2 LaTeX differentiates",
+              tex.size() > 1 ? unescape(tex[1]) : "none");
+        bool ascii = true, balanced = true;
+        for (const std::string& t : tex) {
+            int depth = 0;
+            for (unsigned char ch : unescape(t)) {
+                if (ch > 127) ascii = false;
+                if (ch == '{') ++depth;
+                if (ch == '}' && --depth < 0) balanced = false;
+            }
+            if (depth != 0) balanced = false;
+        }
+        check(ascii && balanced, "steps: LaTeX is plain ASCII with balanced braces");
+        check(say.size() > 1 && unescape(say[1]).find("d y by d x equals 2 c x") != std::string::npos,
+              "steps: the plain-English reading spells out dy/dx = 2cx", say.size() > 1 ? unescape(say[1]) : "none");
+        std::string sep = runSimulation(base("explicit", "y = c e^x", "-2 to 2", "9"));
+        bool hasInt = false;
+        for (const std::string& t : allOf(sep, "tex")) hasInt |= unescape(t).find("\\int") != std::string::npos;
+        check(hasInt, "steps: the integration step is typeset with \\int");
+        std::string roots = runSimulation(base("explicit", "y = c sqrt(x) + sin(pi x) / abs(x)", "1 to 3", "3"));
+        bool tx = false;
+        for (const std::string& t : allOf(roots, "tex")) {
+            std::string u = unescape(t);
+            tx |= u.find("\\sqrt{x}") != std::string::npos && u.find("\\pi") != std::string::npos &&
+                  u.find("\\left|x\\right|") != std::string::npos;
+        }
+        check(tx, "steps: sqrt, pi and abs are typeset as \\sqrt, \\pi and \\left| \\right|");
+    }
+    check(plainEnglish("dy/dx = 2y/x") == "d y by d x equals 2 y over x", "plainEnglish: dy/dx = 2y/x", plainEnglish("dy/dx = 2y/x"));
+    check(plainEnglish("x^2 + 2y^2 = k", 'c') == "x squared plus 2 y squared equals k", "plainEnglish: squares",
+          plainEnglish("x^2 + 2y^2 = k", 'c'));
+    check(plainEnglish("From the family: c = y/x") == "From the family: c equals y over x", "plainEnglish: prose and punctuation stay readable",
+          plainEnglish("From the family: c = y/x"));
+    check(plainEnglish("y = c e^x", 'c').find("c e to the power x") != std::string::npos, "plainEnglish: powers",
+          plainEnglish("y = c e^x", 'c'));
 
     std::cout << "\n" << checks - failures << " of " << checks << " checks passed\n";
     std::cout << (failures ? std::to_string(failures) + " FAILURE(S)" : std::string("ALL TESTS PASSED")) << "\n";

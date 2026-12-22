@@ -173,7 +173,7 @@
   }
   function showError(r) {
     var msg = r.error || "Invalid information.";
-    if (r.field !== "equation" && msg.indexOf("'Equation of the family'") < 0) { status("bad", msg); return; }
+    if (r.field !== "equation" && msg.indexOf("'Equation of the family'") < 0) { status("bad", msg); $("tuning").open = true; return; }   // every other box is under Fine tuning
     status("", "");
     var box = $("eq-err"), eq = $("eq").value, m = /at position (\d+)/.exec(msg);
     box.textContent = "";
@@ -280,6 +280,7 @@
     var user = e.isTrusted, token = ++runToken;
     clearTimeout(eqTimer);
     setBusy(true);
+    if (header) header.work();                      // the serpent moves while the engine works and the curves grow
     if (norm($("eq").value) !== lastAdjustedEq) {   // a new equation submitted before the pause ended
       var a = await autoAdjust(token);
       if (a.stale) return;
@@ -306,13 +307,17 @@
     pretty($("lg-ort-eq"), r.closedForm ? r.closedForm.split("⇒").pop().replace(/\(k = .*\)/, "").trim() : "(RK4, numerical)");
     cv.setAttribute("aria-label", "Graph of the family " + $("lg-fam-eq").textContent + " and its orthogonal trajectories " + $("lg-ort-eq").textContent);
     var ol = $("steps"); ol.textContent = "";
+    var jobs = [];   // math to typeset with KaTeX once it has loaded; the plain text shows until then (and stays if KaTeX cannot load)
     r.steps.forEach(function (st) {
       var li = document.createElement("li");
       var t = document.createElement("span"); t.className = "t"; t.textContent = st.title;
       var m = document.createElement("span"); m.className = "m"; pretty(m, st.math);
       li.appendChild(t); li.appendChild(m); ol.appendChild(li);
+      if (st.tex) jobs.push({ el: m, tex: st.tex, say: st.say });
     });
     showCheck(r);
+    jobs = jobs.concat(showVerification(r));
+    typesetAll(jobs, r);
     ["copy-link", "save-png", "save-svg"].forEach(function (id) { $(id).disabled = false; });
     if (animate) { progress = 0; animStart = performance.now(); requestAnimationFrame(tick); }
     else draw();
@@ -330,6 +335,70 @@
       " Computed in " + Math.round(r.ms) + " ms.");
   }
 
+  // ---------- verification by substitution (the numbers and the LaTeX come from C++) ----------
+  function showVerification(r) {
+    var v = r.verification, el = $("verify"), jobs = [];
+    el.textContent = "";
+    el.hidden = !v;
+    if (!v) return jobs;
+    function node(tag, text, cls) { var x = document.createElement(tag); if (cls) x.className = cls; x.textContent = text; return x; }
+    var head = node("b", "Verification by substitution (C++): ");
+    var body = document.createElement("span");
+    if (v.method === "symbolic") {
+      head.appendChild(document.createTextNode(v.holds ? "exact" : "not confirmed"));
+      body.appendChild(document.createTextNode(" The slope of the family times the slope of the trajectories simplifies to " + v.product +
+        ", using the trajectory slope from " + v.against + ": "));
+      var eq = node("span", "(" + v.familySlope + ")·(" + v.trajectorySlope + ") = " + v.product, "veq");
+      body.appendChild(eq);
+      jobs.push({ el: eq, tex: v.equationTex, say: v.say });
+    } else if (v.method === "numeric") {
+      head.appendChild(document.createTextNode(v.holds ? "numerical" : "not confirmed"));
+      body.appendChild(document.createTextNode(" At " + v.samples + " points along the trajectories the angle between the two curves " +
+        (v.samples ? "is within " + (Math.asin(Math.min(1, v.maxDeviation)) * 180 / Math.PI).toPrecision(2) + "° of a right angle (accepted: under " + (Math.asin(v.tolerance) * 180 / Math.PI).toFixed(1) + "°). " : "could not be measured. ") +
+        (v.skippedSamples ? v.skippedSamples + " points were skipped at singular points or sharp bends. " : "") + v.note));
+    } else {
+      head.appendChild(document.createTextNode("by direction"));
+      body.appendChild(document.createTextNode(" " + v.note));
+    }
+    el.appendChild(head); el.appendChild(body);
+    return jobs;
+  }
+
+  // ---------- KaTeX: loaded only when there is math to show, so the first paint stays light ----------
+  var katexPromise = null;
+  function loadKatex() {
+    if (window.katex) return Promise.resolve(window.katex);
+    if (!katexPromise) katexPromise = new Promise(function (resolve) {
+      var link = document.createElement("link");
+      link.rel = "stylesheet"; link.href = "web/vendor/katex/katex.min.css";
+      document.head.appendChild(link);
+      var sc = document.createElement("script");
+      sc.src = "web/vendor/katex/katex.min.js";
+      sc.onload = function () { resolve(window.katex || null); };
+      sc.onerror = function () { katexPromise = null; resolve(null); };
+      document.head.appendChild(sc);
+    });
+    return katexPromise;
+  }
+  // Replaces the plain text in job.el by KaTeX output (HTML for the eyes, MathML for assistive technology)
+  // plus a hidden plain-English reading written by the engine.
+  function typesetAll(jobs, forResult) {
+    if (!jobs.length) return;
+    loadKatex().then(function (katex) {
+      if (!katex || data !== forResult) return;   // KaTeX did not load: the plain text stays; or a newer result replaced this one
+      jobs.forEach(function (j) {
+        var span = document.createElement("span"); span.className = "tex";
+        try { katex.render(j.tex, span, { throwOnError: false, output: "htmlAndMathml" }); } catch (e) { return; }
+        var say = document.createElement("span"); say.className = "r-sr"; say.textContent = j.say;
+        j.el.textContent = "";
+        j.el.appendChild(say); j.el.appendChild(span);
+        if (span.scrollWidth > span.clientWidth + 1) {   // a long formula scrolls sideways: let the keyboard reach it
+          span.tabIndex = 0; span.setAttribute("role", "group"); span.setAttribute("aria-label", "Formula, scrolls sideways");
+        }
+      });
+    });
+  }
+
   // ---------- animation ----------
   function tick(now) {
     progress = Math.min(1, (now - animStart) / ANIM_MS);
@@ -344,6 +413,7 @@
   // ---------- drawing (the same code draws on the canvas and into the SVG file) ----------
   var needsDraw = false;
   function requestDraw() { if (!needsDraw) { needsDraw = true; requestAnimationFrame(function () { needsDraw = false; draw(); }); } }
+  function requestRepaint() { requestAnimationFrame(function () { draw(true); }); }   // new colours: the 3D floor and skins change too
   function css(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
   function niceStep(raw) {
     var p = Math.pow(10, Math.floor(Math.log(raw) / Math.LN10)), f = raw / p;
@@ -360,8 +430,8 @@
     if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
-  function draw() { resize(); paint(ctx, cv.clientWidth, cv.clientHeight); }
-  function paint(ctx, W, H) {
+  function draw(repaint) { resize(); paint(ctx, cv.clientWidth, cv.clientHeight); sync3d(repaint === true); }
+  function paint(ctx, W, H, gridOnly) {   // gridOnly: the floor of the 3D plot
     ctx.fillStyle = css("--plot-bg"); ctx.fillRect(0, 0, W, H);
     if (!view) return;
     var sx = W / (view[1] - view[0]), sy = H / (view[3] - view[2]);
@@ -401,7 +471,7 @@
     ctx.textAlign = "right"; ctx.textBaseline = "bottom"; ctx.fillText("x", W - 6, ly - 4);
     ctx.textAlign = "left"; ctx.textBaseline = "top"; ctx.fillText("y", lx + 6, 6);
 
-    if (!data) return;
+    if (!data || gridOnly) return;
     // curves: the family first, then the trajectories, one curve at a time (each starts as the previous is half drawn)
     var pf = Math.min(1, progress / 0.5), po = Math.max(0, Math.min(1, (progress - 0.5) / 0.5));
     ctx.lineJoin = "round"; ctx.lineCap = "round";
@@ -435,8 +505,47 @@
     }
     ctx.stroke();
   }
-  $("col-fam").addEventListener("input", function () { $("lg-fam").style.background = this.value; requestDraw(); });
-  $("col-ort").addEventListener("input", function () { $("lg-ort").style.background = this.value; requestDraw(); });
+  $("col-fam").addEventListener("input", function () { $("lg-fam").style.background = this.value; requestRepaint(); });
+  $("col-ort").addEventListener("input", function () { $("lg-ort").style.background = this.value; requestRepaint(); });
+
+  // ---------- 3D: the serpents (web/serpent.js, built from scene/) are loaded after the engine has answered ----------
+  var scene3d = null, plot3d = null, in3d = false, THREE_D_KEY = "ortho-view";
+  function can3d() {
+    try { var g = document.createElement("canvas").getContext("webgl2"); if (!g) return false; var x = g.getExtension("WEBGL_lose_context"); if (x) x.loseContext(); return true; } catch (e) { return false; }
+  }
+  function load3d() { return scene3d || (scene3d = import("./serpent.js")); }
+  function sync3d(repaint) {
+    if (!plot3d || !in3d || !data) return;
+    plot3d.update({ data: data, view: view, progress: progress, repaint: repaint,
+      paintFloor: function (g, W, H) { paint(g, W, H, true); },
+      colors: { dark: isDark(), ortho: $("col-ort").value, family: $("col-fam").value, axis: css("--axis") } });
+  }
+  function hint() { $("hint").textContent = in3d ? "Drag to turn · wheel or pinch to come closer" : "Drag to move · wheel or pinch to zoom"; }
+  async function set3d(on, remember) {
+    if (on && !plot3d) {
+      $("mode3d").disabled = true;
+      try { plot3d = await (await load3d()).createPlot($("plot"), "web/serpent.glb"); plot3d.onLost(function () { set3d(false); $("mode3d").hidden = true; }); }
+      catch (e) { console.warn("The 3D plot could not start; the flat graph stays.", e); $("mode3d").hidden = true; return; }
+      $("mode3d").disabled = false;
+    }
+    in3d = on;
+    if (plot3d) plot3d.show(on);
+    $("mode3d").textContent = on ? "Flat view" : "3D view";
+    $("save-svg").title = on ? "Saves the flat graph" : "";
+    hint(); draw(true);
+    if (remember) try { localStorage.setItem(THREE_D_KEY, on ? "3d" : "flat"); } catch (e) {}
+  }
+  var header = null;
+  async function start3d() {
+    if (!can3d()) return;
+    $("mode3d").hidden = false;
+    var choice = null; try { choice = localStorage.getItem(THREE_D_KEY); } catch (e) {}
+    var light = REDUCE || (navigator.connection && navigator.connection.saveData);
+    if (!light) load3d().then(function (m) { return m.createHeader($("serpent"), "web/serpent.glb"); })
+      .then(function (h) { header = h; h.setTheme(isDark()); }).catch(function (e) { console.warn("The header serpent could not start; its picture stays.", e); });
+    if (choice === "3d" || (!light && choice !== "flat")) await set3d(true);
+  }
+  $("mode3d").addEventListener("click", function () { set3d(!in3d, true); });
 
   // ---------- export: PNG from the canvas, SVG drawn by paint() into a small canvas-like recorder ----------
   function download(href, name) {
@@ -448,7 +557,7 @@
   $("save-png").addEventListener("click", function () {
     if (!data) return;
     finished();
-    download(cv.toDataURL("image/png"), "orthogonal-trajectories.png");
+    download(in3d ? plot3d.image() : cv.toDataURL("image/png"), "orthogonal-trajectories.png");
   });
   function SvgRecorder() { this.out = []; this.d = []; }
   SvgRecorder.prototype = {
@@ -555,7 +664,7 @@
   $("reset").addEventListener("click", async function () {
     if (!lastInputs) return;
     var token = runToken, r = await callCpp(lastInputs, null);
-    if (r.ok && token === runToken) setResult(r, false);
+    if (r.ok && token === runToken) { setResult(r, false); if (in3d) plot3d.frameView(); }
   });
   var lastW = 0, lastH = 0;
   window.addEventListener("resize", function () {
@@ -582,7 +691,8 @@
       $("col-fam").value = css("--fam").toLowerCase(); $("col-ort").value = css("--ort").toLowerCase();
     }
     $("lg-fam").style.background = $("col-fam").value; $("lg-ort").style.background = $("col-ort").value;
-    requestDraw();
+    if (header) header.setTheme(isDark());
+    requestRepaint();
   }
   try { var saved = localStorage.getItem("ortho-theme"); if (saved === "dark" || saved === "light") applyTheme(saved); } catch (e) {}
   $("theme-btn").addEventListener("click", function () {
@@ -603,6 +713,7 @@
     $("simulate").disabled = false;
     Array.prototype.forEach.call(document.querySelectorAll(".ex"), function (b) { b.disabled = false; });
     if (!restoreFromHash()) document.querySelector(".ex").click();  // a shared link, or the first example with its own values
+    start3d();
   }
   if (typeof Worker !== "function" || typeof WebAssembly !== "object") {
     fail("This browser cannot run the C++ engine (WebAssembly in a worker). Please update the browser (Chrome, Edge, Firefox or Safari).");

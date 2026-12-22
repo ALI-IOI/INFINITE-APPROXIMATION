@@ -19,6 +19,8 @@ struct ClosedForm {
     bool found = false;
     std::vector<Step> steps;
     std::string result;    // e.g. "x^2 + 2y^2 = k"
+    std::string resultTex; // the same as LaTeX
+    Ptr G;                 // the trajectories are the level curves G(x, y) = k (set when found, except for lines)
 };
 
 class ClosedFormSolver {
@@ -29,8 +31,10 @@ private:
     // ∫ term d(var); returns nullptr if the term is not in our table.
     Ptr integrate(const Term& t, int var) const;
     // Checks numerically that G(x, y) = k has slope -Gx/Gy equal to ortho.
-    bool verify(const Ptr& G, const Ptr& ortho, const Box& view) const;
-    std::string niceForm(const Ptr& G) const;
+    int verify(const Ptr& G, const Ptr& ortho, const Box& view) const;
+    // The answer G = K written the way a textbook would: plain text and LaTeX.
+    struct Nice { std::string text, tex; };
+    Nice niceForm(const Ptr& G) const;
 };
 
 class RK4Tracer {

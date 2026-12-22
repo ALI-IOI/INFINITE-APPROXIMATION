@@ -32,6 +32,14 @@ std::string withDifferential(const Term& t, const char* d) {
     if (p->prec() <= P_ADD) s = "(" + s + ")";
     return s + " " + d;
 }
+std::string withDifferentialTex(const Term& t, const char* d) {
+    Ptr p = Simplifier::fromTerm(t);
+    if (isNum(p, 1)) return d;
+    if (isNum(p, -1)) return std::string("-") + d;
+    std::string s = p->tex();
+    if (p->prec() <= P_ADD) s = "\\left(" + s + "\\right)";
+    return s + " \\, " + d;
+}
 }  // namespace
 
 Ptr ClosedFormSolver::integrate(const Term& t, int var) const {
@@ -63,7 +71,7 @@ Ptr ClosedFormSolver::integrate(const Term& t, int var) const {
     return mul(div(k, num((n + 1) * a)), pow(base, num(n + 1)));
 }
 
-bool ClosedFormSolver::verify(const Ptr& G, const Ptr& ortho, const Box& view) const {
+int ClosedFormSolver::verify(const Ptr& G, const Ptr& ortho, const Box& view) const {
     Ptr Gx = Differentiator::partial(G, X), Gy = Differentiator::partial(G, Y);
     int good = 0;
     for (int i = 1; i <= 80; ++i) {
@@ -72,13 +80,13 @@ bool ClosedFormSolver::verify(const Ptr& G, const Ptr& ortho, const Box& view) c
         Env env(x, y, 0);
         double o = ortho->eval(env), s = -Gx->eval(env) / Gy->eval(env);
         if (!std::isfinite(o) || !std::isfinite(s) || std::fabs(o) > 1e6) continue;
-        if (std::fabs(o - s) > 1e-6 * (1 + std::fabs(o))) return false;
+        if (std::fabs(o - s) > 1e-6 * (1 + std::fabs(o))) return 0;
         ++good;
     }
-    return good >= 5;
+    return good >= 5 ? good : 0;
 }
 
-std::string ClosedFormSolver::niceForm(const Ptr& G) const {
+ClosedFormSolver::Nice ClosedFormSolver::niceForm(const Ptr& G) const {
     TermList T = Simplifier::toTerms(G);
 
     // Case 1: only logarithms  a ln|y| + b ln|x| = K   ⇒   y = k x^(-b/a)
@@ -104,8 +112,14 @@ std::string ClosedFormSolver::niceForm(const Ptr& G) const {
         std::string ex = formatNumber(e);
         if (ex.find('/') != std::string::npos || e < 0) ex = "(" + ex + ")";
         std::string power = a == 1 ? "K" : a == -1 ? "(-K)" : "(K/" + formatNumber(a) + ")";
-        return G->str() + " = K   ⇒   y = k" + (e == 1 ? std::string("x") : "x^" + ex) + "   (k = ±e^" + power +
-               ", any constant)";
+        std::string texPower = a == 1 ? "K" : a == -1 ? "-K" : "\\frac{K}{" + formatNumber(a) + "}";
+        std::string texEx = texNumber(e);
+        Nice n;
+        n.text = G->str() + " = K   ⇒   y = k" + (e == 1 ? std::string("x") : "x^" + ex) + "   (k = ±e^" + power +
+                 ", any constant)";
+        n.tex = G->tex() + " = K \\;\\Rightarrow\\; y = k" + (e == 1 ? std::string(" x") : " x^{" + texEx + "}") +
+                " \\quad \\left(k = \\pm e^{" + texPower + "}, \\text{ any constant}\\right)";
+        return n;
     }
 
     // Case 2: clear fractions, x-terms first, first coefficient positive.
@@ -126,7 +140,8 @@ std::string ClosedFormSolver::niceForm(const Ptr& G) const {
     });
     double sign = (!T.empty() && T[0].coef < 0) ? -1 : 1;
     for (Term& t : T) t.coef *= sign * static_cast<double>(L);
-    return Simplifier::fromTerms(T)->str() + " = k";
+    Ptr tidy = Simplifier::fromTerms(T);
+    return Nice{tidy->str() + " = k", tidy->tex() + " = k"};
 }
 
 ClosedForm ClosedFormSolver::solve(const FamilyAnalyzer& fa, const Box& view) const {
@@ -135,13 +150,17 @@ ClosedForm ClosedFormSolver::solve(const FamilyAnalyzer& fa, const Box& view) co
     if (fa.horizontalFamily) {
         r.found = true;
         r.result = "x = k";
-        r.steps.push_back({"Solve", "dx/dy = 0   ⇒   x = k   (vertical lines)"});
+        r.resultTex = "x = k";
+        r.steps.push_back({"Solve", "dx/dy = 0   ⇒   x = k   (vertical lines)",
+                           "\\frac{dx}{dy} = 0 \\;\\Rightarrow\\; x = k \\quad \\left(\\text{vertical lines}\\right)"});
         return r;
     }
     if (fa.verticalFamily) {
         r.found = true;
         r.result = "y = k";
-        r.steps.push_back({"Solve", "dy/dx = 0   ⇒   y = k   (horizontal lines)"});
+        r.resultTex = "y = k";
+        r.steps.push_back({"Solve", "dy/dx = 0   ⇒   y = k   (horizontal lines)",
+                           "\\frac{dy}{dx} = 0 \\;\\Rightarrow\\; y = k \\quad \\left(\\text{horizontal lines}\\right)"});
         return r;
     }
     if (!fa.linearInC) {
@@ -168,7 +187,8 @@ ClosedForm ClosedFormSolver::solve(const FamilyAnalyzer& fa, const Box& view) co
     Term invQ;  // 1/Q(y)
     for (auto& kv : Q.factors) invQ.factors[kv.first] = Factor{kv.second.base, -kv.second.power};
 
-    r.steps.push_back({"Separate the variables", withDifferential(invQ, "dy") + " = " + withDifferential(P, "dx")});
+    r.steps.push_back({"Separate the variables", withDifferential(invQ, "dy") + " = " + withDifferential(P, "dx"),
+                       withDifferentialTex(invQ, "dy") + " = " + withDifferentialTex(P, "dx")});
     Ptr Iy = integrate(invQ, Y), Ix = integrate(P, X);
     if (!Iy || !Ix) {
         r.steps.push_back({"Solve", "Separable, but an integral is outside the program's small table of integrals. " + rk4});
@@ -177,17 +197,23 @@ ClosedForm ClosedFormSolver::solve(const FamilyAnalyzer& fa, const Box& view) co
     Iy = Simplifier::simplify(Iy);
     Ix = Simplifier::simplify(Ix);
     r.steps.push_back({"Integrate both sides", "∫ " + withDifferential(invQ, "dy") + " = ∫ " + withDifferential(P, "dx") +
-                                                   "   ⇒   " + Iy->str() + " = " + Ix->str() + " + K"});
+                                                   "   ⇒   " + Iy->str() + " = " + Ix->str() + " + K",
+                       "\\int " + withDifferentialTex(invQ, "dy") + " = \\int " + withDifferentialTex(P, "dx") +
+                           " \\;\\Rightarrow\\; " + Iy->tex() + " = " + Ix->tex() + " + K"});
     Ptr G = Simplifier::simplify(sub(Iy, Ix));
-    if (!verify(G, fa.ortho, view)) {
+    const int points = verify(G, fa.ortho, view);
+    if (!points) {
         r.steps.push_back({"Solve", "The integrated form did not pass the program's check, so it is not shown. " + rk4});
         return r;
     }
     r.found = true;
-    r.result = niceForm(G);
-    r.steps.push_back({"Orthogonal trajectories (closed form)", r.result});
-    r.steps.push_back({"Check", "Differentiating the answer gives back the orthogonal equation at 80 test points "
-                                "(checked by the program)."});
+    Nice nice = niceForm(G);
+    r.result = nice.text;
+    r.resultTex = nice.tex;
+    r.G = G;
+    r.steps.push_back({"Orthogonal trajectories (closed form)", r.result, r.resultTex});
+    r.steps.push_back({"Check", "Differentiating the answer gives back the orthogonal equation at " + std::to_string(points) +
+                                " test points (checked by the program)."});
     return r;
 }
 
@@ -218,6 +244,9 @@ void RK4Tracer::traceOneWay(double x, double y, double c, double sign, std::vect
         if (!field(x + h / 2 * k1x, y + h / 2 * k1y, c, k1x, k1y, k2x, k2y)) return;
         if (!field(x + h / 2 * k2x, y + h / 2 * k2y, c, k2x, k2y, k3x, k3y)) return;
         if (!field(x + h * k3x, y + h * k3y, c, k3x, k3y, k4x, k4y)) return;
+        // The direction swings by more than ~40° within one step: a corner of the family (y = |x| + c at x = 0). There is
+        // no trajectory across it, and going on would zigzag along the corner line.
+        if (k1x * k4x + k1y * k4y < 0.77) return;
         double nx = x + h / 6 * (k1x + 2 * k2x + 2 * k3x + k4x);
         double ny = y + h / 6 * (k1y + 2 * k2y + 2 * k3y + k4y);
         double sx = nx - x, sy = ny - y, len = std::hypot(sx, sy);

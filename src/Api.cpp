@@ -13,7 +13,9 @@
 #include "CurveGenerator.h"
 #include "FamilyAnalyzer.h"
 #include "Parser.h"
+#include "Reading.h"
 #include "Solver.h"
+#include "Verifier.h"
 
 #ifdef __EMSCRIPTEN__
 #include <emscripten/emscripten.h>
@@ -55,13 +57,27 @@ std::string jsonPoints(const Polyline& p) {
     }
     return s + "]";
 }
-std::string jsonSteps(const std::vector<Step>& steps) {
+// Each step: title, plain text (math), LaTeX (tex, "" for a step that is only a sentence) and the
+// plain-English reading for screen readers (say; a sentence step reads as it is written).
+std::string jsonSteps(const std::vector<Step>& steps, char param) {
     std::string s = "[";
     for (size_t i = 0; i < steps.size(); ++i) {
         if (i) s += ',';
-        s += "{\"title\":" + jsonString(steps[i].title) + ",\"math\":" + jsonString(steps[i].math) + "}";
+        const Step& st = steps[i];
+        s += "{\"title\":" + jsonString(st.title) + ",\"math\":" + jsonString(st.math) + ",\"tex\":" + jsonString(st.tex) +
+             ",\"say\":" + jsonString(st.tex.empty() ? st.math : plainEnglish(st.math, param)) + "}";
     }
     return s + "]";
+}
+std::string jsonVerification(const Verification& v) {
+    return "{\"method\":" + jsonString(v.method) + ",\"against\":" + jsonString(v.against) +
+           ",\"holds\":" + (v.holds ? "true" : "false") + ",\"familySlope\":" + jsonString(v.familySlope) +
+           ",\"trajectorySlope\":" + jsonString(v.trajectorySlope) + ",\"product\":" + jsonString(v.product) +
+           ",\"familySlopeTex\":" + jsonString(v.familySlopeTex) + ",\"trajectorySlopeTex\":" + jsonString(v.trajectorySlopeTex) +
+           ",\"productTex\":" + jsonString(v.productTex) + ",\"equationTex\":" + jsonString(v.equationTex) +
+           ",\"say\":" + jsonString(v.say) + ",\"samples\":" + std::to_string(v.samples) +
+           ",\"skippedSamples\":" + std::to_string(v.skipped) + ",\"maxDeviation\":" + jsonNumber(v.maxDeviation) +
+           ",\"tolerance\":" + jsonNumber(v.tolerance) + ",\"note\":" + jsonString(v.note) + "}";
 }
 // field: the input box the problem is in ("equation"), or empty when it is not one box.
 std::string errorJson(const std::string& msg, const std::string& field) {
@@ -114,13 +130,15 @@ std::string runSimulation(const Inputs& in) {
         steps.push_back({"Graph", "Trajectories traced with RK4, step h = " + jsonNumber(gen.stepSize()) +
                                       " (arc length), starting from points spread over the view."});
         OrthoCheck chk = gen.checkOrthogonality(fam, traj);
+        Verification ver = verifyBySubstitution(fa, cf, traj, s.view);
 
         double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
 
         // 6. JSON for the page
         std::string out = "{\"ok\":true";
         out += ",\"closedForm\":" + jsonString(cf.found ? cf.result : "");
-        out += ",\"steps\":" + jsonSteps(steps);
+        out += ",\"steps\":" + jsonSteps(steps, s.param);
+        out += ",\"verification\":" + jsonVerification(ver);
         out += ",\"family\":[";
         for (size_t i = 0; i < fam.size(); ++i)
             out += std::string(i ? "," : "") + "{\"c\":" + jsonNumber(fam[i].c) + ",\"pts\":" + jsonPoints(fam[i]) + "}";

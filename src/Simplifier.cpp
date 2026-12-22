@@ -51,6 +51,16 @@ Term Simplifier::multiply(const Term& a, const Term& b) {
             if (std::fabs(it->second.power) < 1e-12) r.factors.erase(it);
         }
     }
+    // |u|^n = u^n when n is even, so |x|^2 and x^2 can cancel
+    for (auto it = r.factors.begin(); it != r.factors.end(); ++it) {
+        const Factor f = it->second;
+        if (f.base->kind() != Kind::Func || static_cast<const Func&>(*f.base).name != "abs" || std::fmod(f.power, 2) != 0) continue;
+        r.factors.erase(it);
+        const Ptr& inner = static_cast<const Func&>(*f.base).a;
+        Term t;
+        t.factors[inner->str()] = Factor{inner, f.power};
+        return multiply(r, t);
+    }
     return r;
 }
 
@@ -151,7 +161,7 @@ TermList Simplifier::toTerms(const Ptr& e) {
                     if (isInteger(n) || (allPowersOne && t.coef > 0)) {
                         Term r; r.coef = std::pow(t.coef, n);
                         for (auto& kv : t.factors) r.factors[kv.first] = Factor{kv.second.base, kv.second.power * n};
-                        return {r};
+                        return {multiply(r, Term())};
                     }
                 }
                 if (base.empty()) return {};
