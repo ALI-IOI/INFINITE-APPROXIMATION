@@ -28,6 +28,15 @@ std::string formatNumber(double v) {
         std::snprintf(buf, sizeof buf, "%.0f", r);
         return buf;
     }
+    // A huge number is written with a power of ten and all its digits (the shortest form that reads back as the same
+    // number). Written out as an integer or a fraction it could need more than 300 digits.
+    if (std::fabs(v) >= 1e12) {
+        for (int digits = 6; digits <= 17; ++digits) {
+            std::snprintf(buf, sizeof buf, "%.*g", digits, v);
+            if (std::strtod(buf, nullptr) == v) break;
+        }
+        return buf;
+    }
     // Try a small fraction p/q (q <= 12), e.g. 0.5 -> 1/2
     for (int q = 2; q <= 12; ++q) {
         double p = std::round(v * q);

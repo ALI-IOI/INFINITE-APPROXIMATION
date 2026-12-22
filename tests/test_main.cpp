@@ -150,6 +150,16 @@ int main() {
         check(near(p->eval(Env(1, 0, 0)), 2 * std::exp(1.0), 1e-12), "2e^x is 2 times e to the x");
     }
     check(near(value("2e-1"), 0.2, 1e-12), "2e-1 is scientific notation (0.2)");
+    // Huge coefficients: the printed formula must read back as the same number (it used to be cut after 63 characters,
+    // which lost the "/2" of a fraction).
+    for (const char* text : {"c - 1e100.5x^2", "c - 1e100/2 x^2", "c - 1e300x^2/3", "c + 1e15.5x^2", "c - 123456789012345.5x^2", "c - 1e12x^2", "c - 99999999.5x^2"}) {
+        Parser reader('c');
+        Ptr first = reader.parseExpression(text);
+        const std::string printed = first->str();
+        const double want = first->eval(Env(1, 0, 0)), got = reader.parseExpression(printed)->eval(Env(1, 0, 0));
+        check(std::fabs(got - want) <= 1e-15 * std::fabs(want) && printed.size() < 40, std::string("a huge number is printed whole: ") + text, printed);
+    }
+    check(texNumber(1e100 / 2) == "5\\times10^{99}", "a huge number is typeset with a power of ten", texNumber(1e100 / 2));
 
     // ---- hostile inputs: rejected with a clear message, quickly ----
     hostile("very long input", base("explicit", "y = c" + repeat(" + x", 200)), "too long");
