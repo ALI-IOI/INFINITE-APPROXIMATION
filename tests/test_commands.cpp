@@ -94,6 +94,10 @@ void commandTests(Check report) {
               "no closed form: every method says where it stopped", j.substr(0, 200));
         j = request("do=simulate|type=implicit|eq=y^2 = 4c(x+c)|c=-2,-1,1,2");
         check(has(j, "\"name\":\"Confocal parabolas\""), "confocal parabolas are recognised as self-orthogonal", "");
+        j = request("do=simulate|type=implicit|eq=x^2/c + y^2/(c-4) = 1|c=1,3,5,7,9");
+        check(has(j, "confocal ellipses and hyperbolas") && has(j, "(2, 0)"), "confocal conics are recognised with their foci", "");
+        j = request("do=simulate|type=implicit|eq=y^2=1/(x-c)|c=-2,-1,0,1,2");
+        check(number(j, "crossings") > 20 && number(j, "maxAbsCos") < 0.05, "the asymptotes of y^2 = 1/(x - c) are not drawn as curves", text(j, "crossings") + " " + text(j, "maxAbsCos"));
         j = request("do=simulate" + P);
         check(!has(j, "selfOrthogonal"), "y = c x^2 is not called self-orthogonal", "");
         std::smatch m;

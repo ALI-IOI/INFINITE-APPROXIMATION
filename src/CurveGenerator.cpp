@@ -88,6 +88,7 @@ std::vector<Polyline> CurveGenerator::trajectories(const std::vector<Polyline>& 
         if (p.size() < 5 || (p.closed && !allowCut && !fitsInView(p))) return false;
         for (size_t i = 0; i < p.size(); ++i)
             grid[key(cell(p.x(i), area_.xmin), cell(p.y(i), area_.ymin))].push_back({p.x(i), p.y(i)});
+        if (p.closed && p.size() < 60) return false;  // a speck round a singular point, not a curve worth drawing
         out.push_back(std::move(p));
         return true;
     };

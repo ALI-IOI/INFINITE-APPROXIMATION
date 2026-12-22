@@ -16,7 +16,8 @@ SelfOrthogonal findSelfOrthogonal(const Family& fa, const Box& view) {
     struct Sample { Complex z, turn; };             // the point, and e^(-2iφ) for one direction φ there
     std::vector<Sample> got;
     for (int i = 1; i <= 24; ++i) {
-        double x = view.xmin + halton(i, 2) * view.width(), y = view.ymin + halton(i, 3) * view.height();
+        // shrunk a little off centre: on the axes two members can fall together (a flat ellipse, a double line)
+        double x = view.xmin + (0.0137 + 0.97 * halton(i, 2)) * view.width(), y = view.ymin + (0.0091 + 0.97 * halton(i, 3)) * view.height();
         std::vector<Local> m = fa.members(x, y);
         std::vector<Complex> dirs;                  // direction doubled, so φ and φ + 180° are the same
         for (const Local& s : m) {

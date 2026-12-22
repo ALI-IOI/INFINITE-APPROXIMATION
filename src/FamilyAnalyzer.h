@@ -44,6 +44,7 @@ protected:
     std::vector<double> allC(double u, double v) const;
     bool isExplicit_;
     Ptr explicitRhs_;
+    Ptr cleared_;   // F times the denominators that contain c (null when F is linear in c)
 
 private:
     void setUp(const Equation& eq);

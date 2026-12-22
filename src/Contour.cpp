@@ -33,7 +33,18 @@ void contour(const std::function<double(double, double)>& f, const Box& area, in
         double px = xa + t * (xb - xa), py = ya + t * (yb - ya);
         double fp = f(px, py);
         // A sign change across a pole (e.g. 1/x) is not a real crossing: F stays large there.
-        if (!std::isfinite(fp) || std::fabs(fp) > 0.5 * (std::fabs(va) + std::fabs(vb))) return;
+        if (!std::isfinite(fp)) return;
+        if (std::fabs(fp) > 0.05 * (std::fabs(va) + std::fabs(vb))) {   // far from a straight line: halve the interval instead
+            double lo = 0, hi = 1, m = t;
+            for (int k = 0; k < 40; ++k) {
+                m = (lo + hi) / 2;
+                fp = f(xa + m * (xb - xa), ya + m * (yb - ya));
+                if (!std::isfinite(fp)) return;
+                if ((fp > 0) == (va > 0)) lo = m; else hi = m;
+            }
+            if (std::fabs(fp) > 1e-3 * (std::fabs(va) + std::fabs(vb))) return;
+            px = xa + m * (xb - xa); py = ya + m * (yb - ya);
+        }
         ex[id] = px; ey[id] = py;
     };
     for (int j = 0; j <= N; ++j)

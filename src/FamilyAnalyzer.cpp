@@ -134,6 +134,7 @@ void FamilyAnalyzer::deriveSymbolically(const Equation& eq) {
     Ptr G = F, Gc = Fc;
     if (Gc->dependsOn(C)) {   // y = x/(1 + cx) is linear in c after multiplying by 1 + cx
         G = withoutDenominators(F);
+        cleared_ = G;
         Gc = Differentiator::partial(G, C);
     }
     linearInC = !Gc->dependsOn(C) && !isZero(Gc);
@@ -251,18 +252,19 @@ std::vector<double> FamilyAnalyzer::allC(double u, double v) const {
     };
     // sinh spacing: fine steps near 0, wide steps far away, up to about |c| = 200
     const int N = 400;
+    const Ptr& f = cleared_ ? cleared_ : F;   // without poles in c, no root can hide beside one
     double prevC = 0, prevG = NAN;
     for (int i = 0; i <= N; ++i) {
         double c = std::sinh(6.0 * (2.0 * i / N - 1) + 0.0137);
-        double g = F->eval(Env(u, v, c));
+        double g = f->eval(Env(u, v, c));
         if (std::isfinite(g) && std::isfinite(prevG) && (g > 0) != (prevG > 0)) {
             double lo = prevC, hi = c, gl = prevG;
             for (int k = 0; k < 80; ++k) {
-                double mid = (lo + hi) / 2, gm = F->eval(Env(u, v, mid));
+                double mid = (lo + hi) / 2, gm = f->eval(Env(u, v, mid));
                 if ((gm > 0) == (gl > 0)) { lo = mid; gl = gm; } else hi = mid;
             }
             double at = (lo + hi) / 2;
-            if (std::fabs(F->eval(Env(u, v, at))) <= std::fabs(g) + std::fabs(prevG)) keep(at);  // a pole is not a root
+            if (std::fabs(f->eval(Env(u, v, at))) <= std::fabs(g) + std::fabs(prevG) && std::isfinite(F->eval(Env(u, v, at)))) keep(at);  // a pole is not a root
         }
         prevC = c; prevG = g;
     }
