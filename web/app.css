@@ -11,6 +11,7 @@
   --r-accent: #12633F; --r-on-accent: #F4F8F5; --r-shadow: 0 10px 30px -18px rgb(6 30 20 / .5); --r-radius: 2px; --r-radius-s: 2px; --r-radius-l: 3px;
   --plot-bg: #F3F6F4; --grid-minor: #E3E9E5; --grid-major: #C3CEC8; --axis: #3D5247; --label: #3D5247;
   --fam: #6B7A73; --ort: #12633F; --ok: #12633F; --bad: #9C2A1B; --silver: #8E9C95; --lair: #C9D2CD; --scale: rgb(12 60 38 / .13);
+  --race-1: #96580A; --race-2: #2A5CA8; --race-3: #8A2A78;
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
@@ -19,6 +20,7 @@
     --r-accent: #4FBF8B; --r-on-accent: #07120E; --r-shadow: 0 14px 40px -20px rgb(0 0 0 / .9);
     --plot-bg: #0A1813; --grid-minor: #10231B; --grid-major: #1D3A2E; --axis: #A9BBB1; --label: #A9BBB1;
     --fam: #C3CCC8; --ort: #35B07C; --ok: #4FBF8B; --bad: #F0806C; --silver: #C3CCC8; --lair: #0A1A14; --scale: rgb(116 200 160 / .10);
+    --race-1: #E6B34A; --race-2: #82B4F0; --race-3: #E592CC;
     color-scheme: dark;
    }
 }
@@ -27,6 +29,7 @@
     --r-accent: #4FBF8B; --r-on-accent: #07120E; --r-shadow: 0 14px 40px -20px rgb(0 0 0 / .9);
     --plot-bg: #0A1813; --grid-minor: #10231B; --grid-major: #1D3A2E; --axis: #A9BBB1; --label: #A9BBB1;
     --fam: #C3CCC8; --ort: #35B07C; --ok: #4FBF8B; --bad: #F0806C; --silver: #C3CCC8; --lair: #0A1A14; --scale: rgb(116 200 160 / .10);
+    --race-1: #E6B34A; --race-2: #82B4F0; --race-3: #E592CC;
     color-scheme: dark;
    }
 /* the ds error colour is vermilion; on the dark background it needs a lighter red to stay readable */
@@ -36,7 +39,9 @@ html { scrollbar-color: var(--silver) var(--r-bg); }
 [hidden] { display: none !important; }
 
 /* ---------- header extras ---------- */
-.r-nav { align-items: center; }
+.r-nav { align-items: center; margin-left: auto; }
+.r-nav a { display: inline-flex; align-items: center; min-height: 44px; }
+.r-header { --head: 3.5rem; }
 .theme-btn {
   display: inline-flex; align-items: center; gap: var(--r-2); min-height: 44px; padding: 0 var(--r-3);
   border: 1.5px solid var(--r-border); border-radius: 2px; background: transparent; color: var(--r-text);
@@ -105,6 +110,42 @@ html { scrollbar-color: var(--silver) var(--r-bg); }
 .verify[hidden] { display: none; }
 .veq { display: block; margin-top: var(--r-1); }
 
+.more { flex: 1 1 100%; }
+.more summary { cursor: pointer; min-height: 44px; padding: var(--r-3) 0; font-size: var(--r-step--1); }
+.more summary:hover { color: var(--r-accent); }
+.more fieldset { margin: 0 0 var(--r-3); padding: 0; border: 0; }
+
+/* ---------- the tools under the graph (js/tools.js) ---------- */
+.explore-bar { border-top: 1px solid var(--r-hairline); }
+[aria-pressed="true"] { background: var(--r-accent); border-color: var(--r-accent); color: var(--r-on-accent); }
+.sweep { display: flex; align-items: center; gap: var(--r-2); flex: 1 1 18rem; min-height: 44px; font: 500 var(--r-step--1)/1.3 var(--r-mono); }
+.sweep label { white-space: nowrap; }
+.sweep output { min-width: 6.5rem; }
+input[type="range"] { flex: 1 1 6rem; width: 100%; min-width: 6rem; height: 32px; margin: 0; accent-color: var(--r-accent); cursor: pointer; }
+.explore { margin-top: var(--r-4); }
+.tool + .tool { margin-top: var(--r-5); padding-top: var(--r-4); border-top: 1px solid var(--r-hairline); }
+.tool h2 { margin: 0 0 var(--r-1); font-size: 1.25rem; font-weight: 400; }
+.tool p { margin: var(--r-1) 0 var(--r-3); }
+.help.bad { color: var(--bad); }
+.row { display: flex; flex-wrap: wrap; gap: var(--r-3); align-items: end; margin: var(--r-2) 0; }
+.row label { display: block; margin-bottom: 2px; font: 400 .8rem/1.3 var(--r-mono); color: var(--r-muted); }
+.row .r-input { width: 8rem; }
+.row .grow { flex: 1 1 14rem; }
+.facts { margin: var(--r-2) 0; padding: 0; list-style: none; }
+.facts li { padding: var(--r-1) 0; }
+.mini-steps { margin: 0; padding-left: 1.4rem; }
+.mini-steps .t { display: block; font: 600 var(--r-step--1)/1.35 var(--r-mono); }
+.mini-steps li + li { margin-top: var(--r-3); }
+.chart { display: block; width: 100%; height: 190px; margin: var(--r-3) 0; border: 1px solid var(--r-hairline); }
+.scroll { overflow-x: auto; }
+.scroll:focus-visible { outline: 2px solid var(--r-accent); outline-offset: 2px; }
+table { border-collapse: collapse; width: 100%; font-size: var(--r-step--1); }
+th, td { padding: var(--r-2) var(--r-3) var(--r-2) 0; text-align: left; border-bottom: 1px solid var(--r-hairline); white-space: nowrap; }
+thead th { color: var(--r-muted); font-weight: 500; }
+.key { display: inline-block; width: 18px; height: 4px; margin-right: var(--r-2); vertical-align: middle; background: var(--race-3); }
+.key.euler { background: var(--race-1); }
+.key.midpoint { background: var(--race-2); }
+
 /* ---------- form ---------- */
 .panel h2, .steps h2 { font-size: var(--r-step-1); font-weight: 600; }
 .field { margin: 0 0 var(--r-4); padding: 0; border: 0; min-width: 0; }
@@ -132,6 +173,11 @@ input[type="color"] { width: 44px; height: 44px; border: 1.5px solid var(--r-bor
 .tuning summary { cursor: pointer; padding: var(--r-3) 0; min-height: 44px; font-size: var(--r-step--1); color: var(--r-text); }
 .tuning summary:hover { color: var(--r-accent); }
 .tuning summary::marker { color: var(--r-accent); }
+.attempts ul { margin: 0; padding-left: 1.2rem; font-size: var(--r-step--1); color: var(--r-muted); }
+.attempts li + li { margin-top: var(--r-2); }
+.attempts b { color: var(--r-text); }
+.tick { display: flex !important; align-items: center; gap: var(--r-2); min-height: 44px; }
+.tick input { width: 22px; height: 22px; accent-color: var(--r-accent); }
 .sim { width: 100%; margin-top: var(--r-2); font-size: var(--r-step-0); }
 .sim[disabled] { cursor: wait; }
 .status { margin: var(--r-3) 0 0; font-size: var(--r-step--1); min-height: 1.4em; }
@@ -146,11 +192,11 @@ input[type="color"] { width: 44px; height: 44px; border: 1.5px solid var(--r-bor
 
 /* ---------- derivation steps ---------- */
 .steps ol { margin: 0; padding: 0; list-style: none; counter-reset: s; }
-.steps li { counter-increment: s; display: grid; grid-template-columns: 1.8rem minmax(0, 1fr); gap: 2px var(--r-3); padding: var(--r-3) 0; border-top: 1px solid var(--r-hairline); }
-.steps li::before { content: counter(s); grid-row: span 2; width: 1.6rem; height: 1.6rem; border-radius: 2px; background: var(--r-accent); color: var(--r-on-accent);
+.steps ol li { counter-increment: s; display: grid; grid-template-columns: 1.8rem minmax(0, 1fr); gap: 2px var(--r-3); padding: var(--r-3) 0; border-top: 1px solid var(--r-hairline); }
+.steps ol li::before { content: counter(s); grid-row: span 2; width: 1.6rem; height: 1.6rem; border-radius: 2px; background: var(--r-accent); color: var(--r-on-accent);
   font: 600 .75rem/1.6rem var(--r-mono); text-align: center; }
-.steps li.empty { display: block; color: var(--r-muted); border-top: 0; }
-.steps li.empty::before { content: none; }
+.steps ol li.empty { display: block; color: var(--r-muted); border-top: 0; }
+.steps ol li.empty::before { content: none; }
 .steps .t { font: 600 var(--r-step--1)/1.35 var(--r-mono); }
 .steps .m { font-size: 1.05rem; overflow-wrap: anywhere; }
 /* KaTeX output: one formula per step; a long one scrolls sideways inside its own box */
@@ -166,7 +212,15 @@ sup { font-size: .72em; line-height: 0; }
   .app, .lair-in, .r-header .r-wrap, .r-footer .r-wrap { width: min(100% - 2 * var(--r-5), 96rem); }
   .app-grid { grid-template-columns: minmax(0, 7fr) minmax(320px, 3fr); align-items: start; }
   .graph-col { position: sticky; top: var(--r-4); }
-  .plot { aspect-ratio: auto; height: min(calc(100vh - 11rem), 780px); min-height: 420px; }
+  .plot { aspect-ratio: auto; height: min(calc(100vh - 15rem), 780px); min-height: 420px; }
+  .graph-col:has(.explore:not([hidden]), .more[open]) { position: static; }   /* taller than the window: it has to scroll */
+}
+/* the pages get a line of their own that scrolls sideways */
+@media (max-width: 60rem) {
+  .r-header { --head: 6.75rem; }
+  .r-header .r-wrap { flex-wrap: wrap; gap: 0 var(--r-3); padding-top: var(--r-2); }
+  .r-nav { order: 3; flex: 1 0 100%; flex-wrap: nowrap; overflow-x: auto; margin: 0; }
+  .lair { margin-top: -6.75rem; padding-top: 6.75rem; }
 }
 @media (max-width: 52rem) {
   .lair-in { min-height: 0; padding-bottom: 14.5rem; }

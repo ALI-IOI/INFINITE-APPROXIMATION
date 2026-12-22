@@ -24,33 +24,40 @@
 <link rel="preload" href="web/fonts/marcellus.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="web/ds/rihito.css">
 <link rel="stylesheet" href="web/app.css">
-<script src="web/app.js" defer></script>
+<script type="module" src="web/app.js"></script>
 <link rel="stylesheet" href="web/journey.css">
-<script src="web/journey.js" defer data-drift="scales" data-reveal="main .r-card, main .about > *" data-marks="h1, main h2"></script>
+<script src="web/journey.js" defer data-drift="scales" data-reveal="main .r-card:not(.explore), main .about > *" data-marks="h1, main h2"></script>
 </head>
 <body class="r">
 <a class="r-skip" href="#main">Skip to the calculator</a>
 <header class="r-header"><div class="r-wrap">
   <a class="r-brand" href="https://ali-ioi.github.io/">Rihito</a>
   <nav class="r-nav" aria-label="Main">
+    <a href="./" aria-current="page">Tool</a>
+    <a href="gallery.html">Gallery</a>
+    <a href="learn.html">Learn</a>
+    <a href="practice.html">Practice</a>
+    <a href="lab.html">Lab</a>
+    <a href="notebook.html">Notebook</a>
+    <a href="history.html">History</a>
     <a href="https://github.com/ALI-IOI/INFINITE-APPROXIMATION">Source</a>
+  </nav>
     <button type="button" class="theme-btn" id="theme-btn" aria-label="Switch between the light and the dark theme">
       <svg class="sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg>
       <svg class="moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 14.5A8.5 8.5 0 1 1 9.5 3.5a7 7 0 0 0 11 11z"/></svg>
       <span id="theme-label">Light</span>
     </button>
-  </nav>
 </div></header>
 
-<div class="lair">
+<section class="lair" aria-labelledby="page-title">
   <div class="r-wrap lair-in">
     <div class="app-head">
-      <h1>Infinite Approximation</h1>
+      <h1 id="page-title">Infinite Approximation</h1>
       <p class="lede">Type a family of curves and see its orthogonal trajectories: the program differentiates the family, eliminates the parameter, solves the orthogonal equation and measures the angle where the curves cross.</p>
     </div>
   </div>
   <div class="serpent" id="serpent" aria-hidden="true"></div>
-</div>
+</section>
 
 <main id="main" class="r-wrap app">
   <div class="app-grid">
@@ -59,7 +66,7 @@
         <div class="bar">
           <div class="legend">
             <span><i id="lg-fam"></i>Family <code id="lg-fam-eq">—</code></span>
-            <span><i id="lg-ort"></i>Orthogonal trajectories <code id="lg-ort-eq">—</code></span>
+            <span><i id="lg-ort"></i><span id="lg-ort-name">Orthogonal trajectories</span> <code id="lg-ort-eq">—</code></span>
           </div>
           <div class="tools">
             <button type="button" class="icon-btn" id="zoom-in" title="Zoom in" aria-label="Zoom in"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
@@ -74,18 +81,50 @@
           <div class="loading" id="loading">Loading the C++ engine…</div>
           <div class="hint" id="hint" aria-hidden="true">Drag to move · wheel or pinch to zoom</div>
         </div>
+        <div class="bar explore-bar">
+          <div class="tools" role="group" aria-label="Tools on the graph">
+            <button type="button" class="icon-btn" data-tool="point" aria-pressed="false" disabled>Point and angle</button>
+            <button type="button" class="icon-btn" data-tool="field" aria-pressed="false" disabled>Slope field</button>
+            <button type="button" class="icon-btn" data-tool="iso" aria-pressed="false" disabled>Isoclines</button>
+            <button type="button" class="icon-btn" data-tool="envelope" aria-pressed="false" disabled>Envelope</button>
+            <button type="button" class="icon-btn" data-tool="race" aria-pressed="false" disabled>Method race</button>
+            <button type="button" class="icon-btn" data-tool="hear" aria-pressed="false" disabled>Hear a curve</button>
+          </div>
+          <div class="sweep">
+            <label for="sweep" id="sweep-name">Drag c</label>
+            <input type="range" id="sweep" min="-3" max="3" step="0.05" value="0" disabled>
+            <output for="sweep" id="sweep-value"></output>
+            <button type="button" class="icon-btn" id="sweep-off" hidden>All curves</button>
+          </div>
+        </div>
         <div class="bar bar-foot">
           <div class="foot-text">
             <p class="check" id="check">The perpendicularity check appears here after a simulation.</p>
             <p class="verify" id="verify" hidden></p>
+            <p class="verify" id="estimate"></p>
+            <p class="verify" id="self-orth" hidden></p>
           </div>
           <div class="tools">
             <button type="button" class="r-btn r-btn--quiet small-btn" id="copy-link" disabled>Copy link</button>
             <button type="button" class="r-btn r-btn--quiet small-btn" id="save-png" disabled>Download PNG</button>
             <button type="button" class="r-btn r-btn--quiet small-btn" id="save-svg" disabled>Download SVG</button>
+            <button type="button" class="r-btn r-btn--quiet small-btn" id="save-note" data-share="note" disabled>Save to notebook</button>
           </div>
+          <details class="more">
+            <summary>More ways to take it with you</summary>
+            <fieldset class="tools" id="share-more" disabled>
+              <legend class="r-sr">Export the graph</legend>
+              <button type="button" class="r-btn r-btn--quiet small-btn" data-share="tex">LaTeX report</button>
+              <button type="button" class="r-btn r-btn--quiet small-btn" data-share="tikz">TikZ figure</button>
+              <button type="button" class="r-btn r-btn--quiet small-btn" data-share="video">Video</button>
+              <button type="button" class="r-btn r-btn--quiet small-btn" data-share="stl">STL for a 3D printer</button>
+              <button type="button" class="r-btn r-btn--quiet small-btn" data-share="embed">Embed in a page</button>
+            </fieldset>
+            <div id="share-out" aria-live="polite"></div>
+          </details>
         </div>
       </div>
+      <div class="r-card explore" id="explore" hidden></div>
     </section>
 
     <div class="side">
@@ -114,8 +153,10 @@
             <div class="seg">
               <label><input type="radio" name="type" value="explicit" checked>Explicit<br>y = f(x, c)</label>
               <label><input type="radio" name="type" value="implicit">Implicit<br>F(x, y, c) = 0</label>
+              <label><input type="radio" name="type" value="polar">Polar<br>r = f(t, c)</label>
+              <label><input type="radio" name="type" value="parametric">Parametric<br>x = …, y = …</label>
             </div>
-            <p class="help">Explicit: y alone on the left. Implicit: any equation with x, y and c.</p>
+            <p class="help">Explicit: y alone on the left. Implicit: any equation with x, y and c. Polar: r and the angle t (θ also works). Parametric: x = f(t, c), y = g(t, c), with a comma between.</p>
           </fieldset>
 
           <div class="field">
@@ -147,10 +188,27 @@
             <p class="help">The graph keeps equal scales on both axes, so the shorter side is widened to fit the screen.</p>
           </fieldset>
 
+          <div class="field" id="trange-field" hidden>
+            <label for="trange">Range of t (optional)</label>
+            <input type="text" id="trange" class="r-input" maxlength="40" spellcheck="false" placeholder="0 to 2pi" aria-describedby="trange-help">
+            <p class="help" id="trange-help">Empty means one full turn. A spiral needs more, for example <b>0 to 12</b>.</p>
+          </div>
+
+          <div class="field">
+            <label for="angle">Crossing angle in degrees</label>
+            <input type="text" id="angle" class="r-input" value="90" maxlength="20" inputmode="decimal" aria-describedby="angle-help">
+            <p class="help" id="angle-help">90 gives orthogonal trajectories. Any other angle from 1 to 179 gives curves that cross the family at that angle.</p>
+          </div>
+
           <div class="field">
             <label for="ntraj">Number of orthogonal curves</label>
             <input type="number" id="ntraj" class="r-input" value="12" min="1" max="60" inputmode="numeric" aria-describedby="ntraj-help">
             <p class="help" id="ntraj-help">1 to 60 trajectories (optional, default 12).</p>
+          </div>
+
+          <div class="field">
+            <label class="tick"><input type="checkbox" id="adaptive"> Let the solver choose its own steps</label>
+            <p class="help">Uses the Dormand–Prince method (orders 5 and 4) in place of RK4 with a fixed step.</p>
           </div>
 
           <fieldset class="field">
@@ -167,6 +225,7 @@
       <section class="r-card steps" aria-labelledby="steps-title">
         <h2 id="steps-title">Steps derived by the program</h2>
         <ol id="steps"><li class="empty">Press <b>Simulate</b> to see the derivation.</li></ol>
+        <details class="tuning attempts" id="attempts" hidden></details>
       </section>
 
       <section class="about" aria-label="About">
