@@ -67,10 +67,10 @@ export async function createHeader(host, modelUrl) {
     const w = host.clientWidth, h = host.clientHeight; if (!w || !h) return;
     renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75)); renderer.setSize(w, h, false); camera.aspect = w / h;
     const half = Math.tan(THREE.MathUtils.degToRad(13)); camera.userData.d = Math.max(3.5 / 2 / half, 7.3 / 2 / half / camera.aspect);
-    camera.updateProjectionMatrix(); wake(.1);
+    camera.updateProjectionMatrix(); wake(.1, true);
   }
   function frame(now) {
-    const dt = Math.min(.05, (now - last) / 1000); last = now; energy -= dt; time += dt;
+    let dt = Math.min(.05, (now - last) / 1000); last = now; if (paused()) { dt = 0; energy = speed = 0; } energy -= dt; time += dt;
     speed += ((energy > .9 ? .62 : 0) - speed) * (1 - Math.exp(-2.6 * dt)); front += speed * dt;
     lx += (px - lx) * (1 - Math.exp(-4 * dt)); ly += (py - ly) * (1 - Math.exp(-4 * dt));
     pose(front);
@@ -82,12 +82,14 @@ export async function createHeader(host, modelUrl) {
     if (first) { first = false; host.append(renderer.domElement); host.classList.add("is-live"); }
     raf = energy > 0 && visible ? requestAnimationFrame(frame) : 0;
   }
-  function wake(seconds) { energy = Math.max(energy, seconds); if (!raf && visible) { last = performance.now(); raf = requestAnimationFrame(frame); } }
+  // "Pause motion" (web/journey.js): the serpent is drawn once more when its size, colours or place on screen need it, and otherwise holds
+  const paused = () => document.documentElement.classList.contains("jr-paused");
+  function wake(seconds, must) { if (paused() && !must) return; energy = Math.max(energy, seconds); if (!raf && visible) { last = performance.now(); raf = requestAnimationFrame(frame); } }
   new ResizeObserver(resize).observe(host);
   addEventListener("scroll", () => wake(.1), { passive: true });
-  new IntersectionObserver(([e]) => { visible = e.isIntersecting; if (visible) wake(.1); }).observe(host);
+  new IntersectionObserver(([e]) => { visible = e.isIntersecting; if (visible) wake(.1, true); }).observe(host);
   host.parentElement.addEventListener("pointermove", (e) => { if (e.pointerType !== "mouse") return; const b = host.getBoundingClientRect(); px = (e.clientX - b.left) / b.width - .5; py = (e.clientY - b.top) / b.height - .5; wake(1.4); }, { passive: true });
   renderer.domElement.addEventListener("webglcontextlost", () => { cancelAnimationFrame(raf); visible = false; host.classList.remove("is-live"); });
   resize();
-  return { work: () => wake(4.6), setTheme(dark) { renderer.toneMappingExposure = dark ? 1.05 : 1.2; wake(.1); } };
+  return { work: () => wake(4.6), setTheme(dark) { renderer.toneMappingExposure = dark ? 1.05 : 1.2; wake(.1, true); } };
 }

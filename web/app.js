@@ -319,8 +319,9 @@
     jobs = jobs.concat(showVerification(r));
     typesetAll(jobs, r);
     ["copy-link", "save-png", "save-svg"].forEach(function (id) { $(id).disabled = false; });
+    playAnyway = false;
     if (animate) { progress = 0; animStart = performance.now(); requestAnimationFrame(tick); }
-    else draw();
+    else tick(Infinity);   // straight to the finished picture and its message
   }
   function showCheck(r) {
     var c = r.check, el = $("check");
@@ -400,14 +401,17 @@
   }
 
   // ---------- animation ----------
+  // "Pause motion" (web/journey.js) jumps to the finished picture; Replay, pressed while paused, still plays: it was asked for
+  var playAnyway = false;
+  function paused() { return document.documentElement.classList.contains("jr-paused"); }
   function tick(now) {
-    progress = Math.min(1, (now - animStart) / ANIM_MS);
+    progress = paused() && !playAnyway ? 1 : Math.min(1, (now - animStart) / ANIM_MS);
     draw();
     if (progress < 1) requestAnimationFrame(tick);
     else if ($("status").classList.contains("ok")) { status("ok", "The information is valid." + (autoNote ? " " + autoNote : "")); autoNote = ""; }
   }
   $("replay").addEventListener("click", function () {
-    if (!data) return; progress = 0; animStart = performance.now(); requestAnimationFrame(tick);
+    if (!data) return; playAnyway = paused(); progress = 0; animStart = performance.now(); requestAnimationFrame(tick);
   });
 
   // ---------- drawing (the same code draws on the canvas and into the SVG file) ----------
