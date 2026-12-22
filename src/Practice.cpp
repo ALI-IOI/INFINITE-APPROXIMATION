@@ -45,6 +45,7 @@ std::string pointText(double x, double y) {
 
 std::string slopeText(double dx, double dy) {
     if (std::fabs(dx) < 1e-9 * std::fabs(dy)) return "vertical";
+    if (std::fabs(dy) < 1e-9 * std::fabs(dx)) return "0";
     char buf[40];
     std::snprintf(buf, sizeof buf, "%.4g", dy / dx);
     return buf;
