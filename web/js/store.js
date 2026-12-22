@@ -17,7 +17,36 @@ function read(key) { try { return JSON.parse(localStorage.getItem(key)); } catch
 function write(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); return true; } catch { return false; } }
 
 export function list() { const a = read(KEY); return Array.isArray(a) ? a.slice(0, LIMIT).map(entry).filter(Boolean) : []; }
-export const save = (all) => write(KEY, all.slice(0, LIMIT));
+const save = (all) => write(KEY, all.slice(0, LIMIT));
+
+// Changes to the notebook. Another tab may have changed it since this page read it, so each one reads the list again and
+// changes only the graphs it is about.
+// Sets the name or the note of one graph. Returns "" , "gone" (deleted in another tab) or "full" (it could not be saved).
+export function change(id, fields) {
+  const all = list(), g = all.find((o) => o.id === id);
+  if (!g) return "gone";
+  Object.assign(g, entry({ ...g, ...fields }));
+  return save(all) ? "" : "full";
+}
+// Takes graphs out. Returns them with their places for putBack, or null when it could not be saved.
+export function take(ids) {
+  const all = list(), out = all.map((g, at) => ({ g, at })).filter((o) => ids.includes(o.g.id));
+  return save(all.filter((g) => !ids.includes(g.id))) ? out : null;
+}
+// Returns how many graphs came back (none is lost from the list for it), or -1 when it could not be saved.
+export function putBack(taken) {
+  const all = list(); let n = 0;
+  for (const { g, at } of taken) if (all.length < LIMIT && !all.some((o) => o.id === g.id)) { all.splice(at, 0, g); n++; }
+  return save(all) ? n : -1;
+}
+// Adds the graphs of a file. Returns {added, skipped} or {error}.
+export function bring(text) {
+  const r = fromFile(text, list());
+  return r.error || save(r.all) ? r : { error: FULL };
+}
+// Calls back when another tab changes the notebook.
+export const onOtherTab = (f) => addEventListener("storage", (e) => { if (e.key === KEY || e.key === null) f(); });
+export const FULL = "This browser does not let the page save anything (private window or full storage).";
 
 // Returns "" when it worked, or what went wrong.
 export function add(inp, today = new Date().toLocaleDateString("sv")) {   // "sv" writes 2026-12-31
@@ -25,7 +54,7 @@ export function add(inp, today = new Date().toLocaleDateString("sv")) {   // "sv
   if (!e) return "There is no equation to save.";
   if (all.some((o) => JSON.stringify(o.inp) === JSON.stringify(e.inp))) return "This graph is already in the notebook.";
   if (all.length >= LIMIT) return `The notebook is full (${LIMIT} graphs). Delete some first.`;
-  return save([e, ...all]) ? "" : "This browser does not let the page save anything (private window or full storage).";
+  return save([e, ...all]) ? "" : FULL;
 }
 export const toFile = (all) => JSON.stringify({ kind: "infinite-approximation-notebook", version: 1, graphs: all }, null, 1);
 
