@@ -40,4 +40,4 @@ jobs:
         with:
           node-version: 22
       - name: Validate index.html
-        run: npx -y html-validate index.html
+        run: npx -y html-validate@9 index.html

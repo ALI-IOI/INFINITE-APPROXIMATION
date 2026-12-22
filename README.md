@@ -1,6 +1,6 @@
 # INFINITE-APPROXIMATION
 
-![The family y = c x² in teal and its orthogonal trajectories, a set of ellipses, with the input form on the right](web/og-image.png)
+![Orthogonal trajectories drawn as green serpents over a silver family of parabolas, with the input form on the right](web/og-image.png)
 
 **Type a family of curves and see its orthogonal trajectories.**
 
@@ -24,6 +24,9 @@ You type a one-parameter family of curves, such as `y = c x^2`, and the tool:
    [Wolfram MathWorld, Orthogonal Trajectory](https://mathworld.wolfram.com/OrthogonalTrajectory.html) (the wording here is our own),
 8. shows the derivation steps as typeset mathematics (KaTeX), each with a plain-English reading for screen readers.
 
+9. shows the result in **3D**, where every trajectory is a scaled serpent lying on its curve, or as the flat graph (button above the plot).
+   The points are the same ones from the C++ engine. Without WebGL 2, or with reduced motion or Save-Data, the flat graph is the default.
+
 Also: a **Copy link** button (the inputs are kept in the address, so the link opens the same graph),
 **Download PNG** and **Download SVG**, light and dark themes, and numbers in scientific notation (`1e-3`).
 
@@ -36,7 +39,10 @@ JavaScript (`web/app.js`) only reads the input boxes, sends them to the engine a
 ```
 index.html          the page (GitHub Pages serves it from the repository root)
 web/app.js          page script: form, worker calls, drawing, link and downloads
-web/app.css         page layout on top of the shared design system
+web/app.css         the serpent-house look and layout, on top of the base components in web/ds/
+web/serpent.js      the 3D serpents and 3D plot, bundled with three.js (built from scene/)
+web/serpent.glb     the serpent's head, modelled by scene/serpent.py in Blender; web/serpent.webp is its still picture
+scene/              source of the 3D part: `cd scene && npm ci && npm run build`
 web/worker.js       Web Worker that loads the engine and calls simulate()
 web/ortho.js        Emscripten loader      } built by build.sh, committed
 web/ortho.wasm      the C++ engine          }
@@ -123,7 +129,7 @@ points, at the crossing itself) and the exact tangent of the family curve. 0 wou
 check skips crossings at singular points. These are points where every curve of the family
 meets, such as the origin for y = c x², or points where the slope is undefined.
 
-The test program (73 checks) also covers verification by substitution (symbolic, numeric and line families), the LaTeX and readings of the steps, and 17 invalid inputs, each with a clear message such as
+The test program (84 checks) also covers verification by substitution (symbolic, numeric and line families), the LaTeX and readings of the steps, and 17 invalid inputs, each with a clear message such as
 `Invalid information: Division by zero at position 6.` for `y = c/0`, and hostile inputs (an 805-character
 input, 200 and 20,000 nested `sin`, towers of `^x`), which are refused with a message in milliseconds.
 
@@ -155,5 +161,5 @@ input, 200 and 20,000 nested `sin`, towers of `^x`), which are refused with a me
 
 ## Licence
 
-MIT, see [LICENSE](LICENSE). KaTeX in `web/vendor/katex/` is MIT (Khan Academy and contributors, `web/vendor/katex/LICENSE`). The fonts in `web/ds/fonts/` (Newsreader, JetBrains Mono) are under the
-SIL Open Font License 1.1 (`web/ds/fonts/OFL-*.txt`).
+MIT, see [LICENSE](LICENSE). KaTeX in `web/vendor/katex/` is MIT (Khan Academy and contributors, `web/vendor/katex/LICENSE`). three.js inside `web/serpent.js` is MIT (notice kept in the file). The serpent artwork is original. The fonts Marcellus (`web/fonts/`) and Newsreader and JetBrains Mono (`web/ds/fonts/`) are under the
+SIL Open Font License 1.1 (`OFL-*.txt` beside them).

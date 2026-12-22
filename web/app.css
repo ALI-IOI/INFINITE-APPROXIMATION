@@ -1,30 +1,45 @@
-/* app.css - layout of INFINITE-APPROXIMATION on top of the shared design system (ds/rihito.css).
-   Colours come from the ds tokens; the plot has its own small palette below, light and dark.
-   Contrast on the plot background: labels #4A5866 on #FBF8F2 6.9:1, #A9B1BA on #1A1D21 8.2:1. */
+/* app.css - the look and layout of Infinite Approximation, on top of the base components in ds/rihito.css.
+   Direction: a serpent house. Black-green ground, emerald, silver, snake skin. Original artwork only.
+   Fonts: Marcellus (fonts/) and JetBrains Mono (ds/fonts/), SIL OFL 1.1.
+   Contrast (WCAG 2.x): dark text #E3EAE5 on #07120E 15.6:1, muted #A9BBB1 on #0D1D17 8.6:1, emerald #4FBF8B on #07120E 8.2:1;
+   light text #0C1A14 on #DDE3DF 13.8:1, muted #3D5247 on #DDE3DF 6.4:1, emerald #12633F on #DDE3DF 5.6:1. */
+@font-face { font-family: "Marcellus"; src: url("fonts/marcellus.woff2") format("woff2"); font-display: swap; }
 
 :root {
-  --plot-bg: #FBF8F2; --grid-minor: #EEE8DD; --grid-major: #D5CCBB; --axis: #4A5866; --label: #4A5866;
-  --fam: #0E6E62; --ort: #1B1A17;
-  --ok: #0E6E62; --bad: #B23A1A;
+  --r-serif: "Marcellus", "Optima", "Palatino Linotype", serif;
+  --r-bg: #DDE3DF; --r-surface: #F1F4F2; --r-surface-2: #D0D9D4; --r-text: #0C1A14; --r-muted: #3D5247; --r-border: #5F7468; --r-hairline: #B4C1BA;
+  --r-accent: #12633F; --r-on-accent: #F4F8F5; --r-shadow: 0 10px 30px -18px rgb(6 30 20 / .5); --r-radius: 2px; --r-radius-s: 2px; --r-radius-l: 3px;
+  --plot-bg: #F3F6F4; --grid-minor: #E3E9E5; --grid-major: #C3CEC8; --axis: #3D5247; --label: #3D5247;
+  --fam: #6B7A73; --ort: #12633F; --ok: #12633F; --bad: #9C2A1B; --silver: #8E9C95; --lair: #C9D2CD; --scale: rgb(12 60 38 / .13);
+  color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --plot-bg: #1A1D21; --grid-minor: #22262B; --grid-major: #343A41; --axis: #A9B1BA; --label: #A9B1BA;
-    --fam: #4FC3A8; --ort: #E8E2D6; --ok: #4FC3A8; --bad: #E2683C;
-  }
+  :root:not([data-theme="light"]) { 
+    --r-bg: #07120E; --r-surface: #0D1D17; --r-surface-2: #132A21; --r-text: #E3EAE5; --r-muted: #A9BBB1; --r-border: #5E7A6C; --r-hairline: #1F3B2F;
+    --r-accent: #4FBF8B; --r-on-accent: #07120E; --r-shadow: 0 14px 40px -20px rgb(0 0 0 / .9);
+    --plot-bg: #0A1813; --grid-minor: #10231B; --grid-major: #1D3A2E; --axis: #A9BBB1; --label: #A9BBB1;
+    --fam: #C3CCC8; --ort: #35B07C; --ok: #4FBF8B; --bad: #F0806C; --silver: #C3CCC8; --lair: #0A1A14; --scale: rgb(116 200 160 / .10);
+    color-scheme: dark;
+   }
 }
-:root[data-theme="dark"] {
-  --plot-bg: #1A1D21; --grid-minor: #22262B; --grid-major: #343A41; --axis: #A9B1BA; --label: #A9B1BA;
-  --fam: #4FC3A8; --ort: #E8E2D6; --ok: #4FC3A8; --bad: #E2683C;
-}
-/* the ds error colour is vermilion; on the dark background it needs ember to stay readable */
+:root[data-theme="dark"] { 
+    --r-bg: #07120E; --r-surface: #0D1D17; --r-surface-2: #132A21; --r-text: #E3EAE5; --r-muted: #A9BBB1; --r-border: #5E7A6C; --r-hairline: #1F3B2F;
+    --r-accent: #4FBF8B; --r-on-accent: #07120E; --r-shadow: 0 14px 40px -20px rgb(0 0 0 / .9);
+    --plot-bg: #0A1813; --grid-minor: #10231B; --grid-major: #1D3A2E; --axis: #A9BBB1; --label: #A9BBB1;
+    --fam: #C3CCC8; --ort: #35B07C; --ok: #4FBF8B; --bad: #F0806C; --silver: #C3CCC8; --lair: #0A1A14; --scale: rgb(116 200 160 / .10);
+    color-scheme: dark;
+   }
+/* the ds error colour is vermilion; on the dark background it needs a lighter red to stay readable */
 .r .r-error { color: var(--bad); }
+.r h1, .r h2 { font-weight: 400; letter-spacing: 0; }
+html { scrollbar-color: var(--silver) var(--r-bg); }
+[hidden] { display: none !important; }
 
 /* ---------- header extras ---------- */
 .r-nav { align-items: center; }
 .theme-btn {
   display: inline-flex; align-items: center; gap: var(--r-2); min-height: 44px; padding: 0 var(--r-3);
-  border: 1.5px solid var(--r-border); border-radius: 999px; background: transparent; color: var(--r-text);
+  border: 1.5px solid var(--r-border); border-radius: 2px; background: transparent; color: var(--r-text);
   font: 500 var(--r-step--1)/1 var(--r-mono); cursor: pointer;
 }
 .theme-btn:hover { border-color: var(--r-accent); }
@@ -36,10 +51,22 @@
   :root:not([data-theme="light"]) .theme-btn .moon { display: block; }
 }
 
+/* ---------- the header: a band of snake skin with the serpent lying on it ---------- */
+.r-header { border-bottom: 0; background: transparent; position: relative; z-index: 2; }
+.lair { position: relative; margin-top: -3.5rem; padding-top: 3.5rem; border-bottom: 1px solid var(--silver); overflow: hidden; background: var(--lair); }
+.lair::before { content: ""; position: absolute; inset: 0; background: var(--scale); -webkit-mask: url("scales.svg") 0 0 / 56px 64px; mask: url("scales.svg") 0 0 / 56px 64px; }
+.lair::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, var(--lair) 22%, transparent 62%); }
+.lair-in { position: relative; z-index: 2; min-height: clamp(13rem, 23vw, 20rem); display: grid; align-content: center; padding-block: 1.5rem 2.25rem; }
+.serpent { position: absolute; z-index: 1; inset: 0 0 0 auto; width: 62%; }
+.serpent::after { content: ""; position: absolute; inset: 0; background: url("serpent.webp") center / contain no-repeat; }
+.serpent canvas { display: block; width: 100%; height: 100%; position: absolute; inset: 0; touch-action: auto; cursor: default; }
+.serpent.is-live::after { opacity: 0; }
+
 /* ---------- page layout ---------- */
 .app { padding-block: var(--r-5) var(--r-6); }
-.app-head h1 { font-size: var(--r-step-2); font-weight: 600; letter-spacing: 0; margin-bottom: var(--r-2); overflow-wrap: anywhere; }
-.app-head .lede { color: var(--r-muted); margin-bottom: var(--r-5); }
+.app-head { max-width: 34rem; }
+.app-head h1 { font-size: clamp(2.4rem, 1.4rem + 3.6vw, 4.6rem); line-height: 1; margin-bottom: var(--r-4); }
+.app-head .lede { margin: 0; }
 .app-grid { display: grid; gap: var(--r-5); grid-template-columns: minmax(0, 1fr); }
 .side > * + * { margin-top: var(--r-5); }
 .r-card { padding: var(--r-4); }
@@ -60,12 +87,14 @@
   background: var(--r-surface); color: var(--r-text); font: 500 var(--r-step--1)/1 var(--r-mono); cursor: pointer;
 }
 .icon-btn:hover { border-color: var(--r-accent); }
+.icon-btn svg { width: 18px; height: 18px; display: block; margin: auto; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.mode { border-color: var(--r-accent); color: var(--r-accent); }
 .small-btn { min-height: 44px; padding-inline: var(--r-3); font-size: .8rem; }
 .plot { position: relative; width: 100%; aspect-ratio: 1 / 1; background: var(--plot-bg); }
-canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
-canvas.drag { cursor: grabbing; }
+.plot canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+.plot canvas.drag { cursor: grabbing; }
 .hint { position: absolute; right: var(--r-2); bottom: var(--r-2); font: 400 .75rem/1.3 var(--r-mono); color: var(--label);
-  background: var(--plot-bg); border: 1px solid var(--grid-major); padding: 3px 9px; border-radius: 999px; pointer-events: none; }
+  background: var(--plot-bg); border: 1px solid var(--grid-major); padding: 3px 9px; border-radius: 2px; pointer-events: none; }
 .loading { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: var(--r-4);
   text-align: center; color: var(--label); }
 .loading[hidden] { display: none; }
@@ -80,8 +109,6 @@ canvas.drag { cursor: grabbing; }
 .panel h2, .steps h2 { font-size: var(--r-step-1); font-weight: 600; }
 .field { margin: 0 0 var(--r-4); padding: 0; border: 0; min-width: 0; }
 .field > label, .field .lbl { display: block; font: 600 var(--r-step--1)/1.3 var(--r-mono); margin: 0 0 var(--r-1); padding: 0; color: var(--r-text); }
-.num { display: inline-block; width: 1.5em; height: 1.5em; margin-right: var(--r-2); border-radius: 50%; text-align: center; line-height: 1.5em;
-  background: var(--r-surface-2); color: var(--r-accent); font-size: .85em; }
 .help { margin: var(--r-1) 0 0; font-size: var(--r-step--1); color: var(--r-muted); line-height: 1.4; }
 .r-input { width: 100%; min-width: 0; }
 input.eq { font-family: var(--r-serif); font-size: 1.15rem; }
@@ -97,10 +124,14 @@ input.eq { font-family: var(--r-serif); font-size: 1.15rem; }
 .colors label { display: flex; align-items: center; gap: var(--r-2); font-size: var(--r-step--1); }
 input[type="color"] { width: 44px; height: 44px; border: 1.5px solid var(--r-border); border-radius: var(--r-radius); background: var(--r-surface); padding: 3px; cursor: pointer; }
 .examples { display: flex; flex-wrap: wrap; gap: var(--r-2); }
-.ex { min-height: 44px; padding: 0 var(--r-3); border: 1.5px solid var(--r-border); border-radius: 999px; background: var(--r-surface);
+.ex { min-height: 44px; padding: 0 var(--r-3); border: 1.5px solid var(--r-border); border-radius: 2px; background: var(--r-surface);
   color: var(--r-text); font: 1rem var(--r-serif); cursor: pointer; }
 .ex:hover { border-color: var(--r-accent); color: var(--r-accent); }
 .ex:disabled { opacity: .55; cursor: wait; }
+.tuning { margin-top: var(--r-4); border-top: 1px solid var(--r-hairline); }
+.tuning summary { cursor: pointer; padding: var(--r-3) 0; min-height: 44px; font-size: var(--r-step--1); color: var(--r-text); }
+.tuning summary:hover { color: var(--r-accent); }
+.tuning summary::marker { color: var(--r-accent); }
 .sim { width: 100%; margin-top: var(--r-2); font-size: var(--r-step-0); }
 .sim[disabled] { cursor: wait; }
 .status { margin: var(--r-3) 0 0; font-size: var(--r-step--1); min-height: 1.4em; }
@@ -116,7 +147,7 @@ input[type="color"] { width: 44px; height: 44px; border: 1.5px solid var(--r-bor
 /* ---------- derivation steps ---------- */
 .steps ol { margin: 0; padding: 0; list-style: none; counter-reset: s; }
 .steps li { counter-increment: s; display: grid; grid-template-columns: 1.8rem minmax(0, 1fr); gap: 2px var(--r-3); padding: var(--r-3) 0; border-top: 1px solid var(--r-hairline); }
-.steps li::before { content: counter(s); grid-row: span 2; width: 1.6rem; height: 1.6rem; border-radius: 50%; background: var(--r-accent); color: var(--r-on-accent);
+.steps li::before { content: counter(s); grid-row: span 2; width: 1.6rem; height: 1.6rem; border-radius: 2px; background: var(--r-accent); color: var(--r-on-accent);
   font: 600 .75rem/1.6rem var(--r-mono); text-align: center; }
 .steps li.empty { display: block; color: var(--r-muted); border-top: 0; }
 .steps li.empty::before { content: none; }
@@ -132,10 +163,15 @@ sup { font-size: .72em; line-height: 0; }
 
 /* ---------- laptops and desktops: the graph stays in view on the left ---------- */
 @media (min-width: 1021px) {
-  .app, .r-header .r-wrap, .r-footer .r-wrap { width: min(100% - 2 * var(--r-5), 96rem); }
+  .app, .lair-in, .r-header .r-wrap, .r-footer .r-wrap { width: min(100% - 2 * var(--r-5), 96rem); }
   .app-grid { grid-template-columns: minmax(0, 7fr) minmax(320px, 3fr); align-items: start; }
   .graph-col { position: sticky; top: var(--r-4); }
-  .plot { aspect-ratio: auto; height: min(calc(100vh - 11rem), 820px); min-height: 420px; }
+  .plot { aspect-ratio: auto; height: min(calc(100vh - 11rem), 780px); min-height: 420px; }
+}
+@media (max-width: 52rem) {
+  .lair-in { min-height: 0; padding-bottom: 14.5rem; }
+  .serpent { width: 100%; inset: auto 0 0; height: 15rem; }
+  .lair::after { background: linear-gradient(var(--lair) 35%, transparent 80%); }
 }
 @media (max-width: 520px) {
   .r-header .r-wrap { gap: var(--r-2); }

@@ -1,0 +1,9 @@
+{
+  "name": "scene",
+  "private": true,
+  "description": "The 3D part of the site, bundled with three.js. Only needed when you change it: npm ci, then npm run build.",
+  "type": "module",
+  "scripts": { "build": "vite build" },
+  "dependencies": { "three": "0.188.0" },
+  "devDependencies": { "vite": "8.3.3" }
+}
