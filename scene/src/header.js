@@ -76,13 +76,15 @@ export async function createHeader(host, modelUrl) {
     pose(front);
     const flick = Math.max(0, Math.sin(time * 1.5) - .72) * 3.5; tongue.scale.set(1, 1, 1); tongue.position.x = -2.1 * (1 - Math.min(1, flick)); 
     tongue.rotation.z = Math.sin(time * 34) * .03 * flick;
-    const d = camera.userData.d ?? 14; camera.position.set(lx * 2, d * .62 - ly, d * .79); camera.lookAt(0, -.05, .1);
+    const d = camera.userData.d ?? 14; const way = Math.min(1, scrollY / innerHeight);   // the eye swings round the serpent as the page goes by
+    camera.position.set(lx * 2 + Math.sin(way * 2.2) * d * .3, d * .62 - ly + way * d * .12, d * .79); camera.lookAt(0, -.05, .1);
     renderer.render(scene, camera);
     if (first) { first = false; host.append(renderer.domElement); host.classList.add("is-live"); }
     raf = energy > 0 && visible ? requestAnimationFrame(frame) : 0;
   }
   function wake(seconds) { energy = Math.max(energy, seconds); if (!raf && visible) { last = performance.now(); raf = requestAnimationFrame(frame); } }
   new ResizeObserver(resize).observe(host);
+  addEventListener("scroll", () => wake(.1), { passive: true });
   new IntersectionObserver(([e]) => { visible = e.isIntersecting; if (visible) wake(.1); }).observe(host);
   host.parentElement.addEventListener("pointermove", (e) => { if (e.pointerType !== "mouse") return; const b = host.getBoundingClientRect(); px = (e.clientX - b.left) / b.width - .5; py = (e.clientY - b.top) / b.height - .5; wake(1.4); }, { passive: true });
   renderer.domElement.addEventListener("webglcontextlost", () => { cancelAnimationFrame(raf); visible = false; host.classList.remove("is-live"); });
