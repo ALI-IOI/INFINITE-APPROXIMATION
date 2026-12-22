@@ -32,11 +32,15 @@ public:
 // work is done, so a pasted wall of text cannot freeze the page.
 constexpr size_t kMaxInputLength = 300;
 
+// Which letters are variables, and which slot of Env (X or Y) each one fills:
+//   XY: x, y     None: no variables (number fields)     Polar: t (or theta), r     T: t     UV: u, v
+enum class Vars { None, XY, Polar, T, UV };
+
 class Tokenizer {
 public:
     // paramName: the single letter used for the family parameter (e.g. 'c').
     // Use '\0' when no parameter is allowed (plain number fields).
-    explicit Tokenizer(char paramName, bool allowXY = true);
+    explicit Tokenizer(char paramName, Vars vars = Vars::XY);
 
     std::vector<Token> tokenize(const std::string& text) const;
 
@@ -45,7 +49,7 @@ public:
 
 private:
     char param_;
-    bool allowXY_;
+    Vars vars_;
     void splitWord(const std::string& word, int pos, std::vector<Token>& out) const;
     static void insertImplicitMultiplication(std::vector<Token>& toks);
 };

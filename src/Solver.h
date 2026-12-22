@@ -1,58 +1,49 @@
-// Solver.h - solving the orthogonal differential equation.
+// Solver.h - closed-form solutions of a first-order equation dy/dx = f(x, y).
 //
-//  * ClosedFormSolver: if the equation is SEPARABLE,  dy/dx = P(x)·Q(y),
-//    it integrates  ∫ dy/Q(y) = ∫ P(x) dx  with a small table of integrals
-//    and then CHECKS the answer by differentiating it again.
-//  * RK4Tracer: draws a trajectory numerically with the classical
-//    4th-order Runge-Kutta method. Always used for the graph.
+// Methods, in the order they are tried:
+//   separable · linear (in y, then in x) · exact · homogeneous (y = v x) · Bernoulli (in y, then in x) · integrating factor
+// Each one that works leaves its steps and a function G(x, y); the solutions are the level curves G = k. The answer is
+// then CHECKED by differentiating it again: -Gx/Gy must equal f at the test points, otherwise it is not shown.
+// Each one that does not work leaves the reason it stopped (ClosedForm::attempts).
 #pragma once
+#include <functional>
 #include <string>
 #include <vector>
 
-#include "FamilyAnalyzer.h"
+#include "Expr.h"
+#include "Family.h"
 #include "Simplifier.h"
 #include "Types.h"
 
 namespace ot {
 
+struct Attempt {
+    std::string method;   // "Separable", "Linear in y", ...
+    std::string outcome;  // where it stopped, or "Solved."
+};
+
 struct ClosedForm {
     bool found = false;
+    std::string method;    // the method that worked
     std::vector<Step> steps;
     std::string result;    // e.g. "x^2 + 2y^2 = k"
     std::string resultTex; // the same as LaTeX
+    Ptr k;                 // the constant k of the result, written as a function of the point
     Ptr G;                 // the trajectories are the level curves G(x, y) = k (set when found, except for lines)
+    std::vector<Attempt> attempts;
+};
+
+// dy/dx = f. xn and yn are the printed names of the variables; box is where f is sampled.
+struct Ode {
+    Ptr f;
+    std::string xn = "x", yn = "y";
+    Box box{-5, 5, -5, 5};
 };
 
 class ClosedFormSolver {
 public:
-    ClosedForm solve(const FamilyAnalyzer& fa, const Box& view) const;
-
-private:
-    // ∫ term d(var); returns nullptr if the term is not in our table.
-    Ptr integrate(const Term& t, int var) const;
-    // Checks numerically that G(x, y) = k has slope -Gx/Gy equal to ortho.
-    int verify(const Ptr& G, const Ptr& ortho, const Box& view) const;
-    // The answer G = K written the way a textbook would: plain text and LaTeX.
-    struct Nice { std::string text, tex; };
-    Nice niceForm(const Ptr& G) const;
-};
-
-class RK4Tracer {
-public:
-    // bounds: stop when leaving this box.   h: step length (arc length).
-    RK4Tracer(const FamilyAnalyzer& fa, const Box& bounds, double h);
-
-    // Traces the trajectory through (x0, y0) in both directions.
-    Polyline trace(double x0, double y0, double c0) const;
-
-private:
-    const FamilyAnalyzer& fa_;
-    Box bounds_;
-    double h_;
-    // Direction at (x, y), turned to agree with the previous direction (px, py).
-    bool field(double x, double y, double& c, double px, double py, double& dx, double& dy) const;
-    void traceOneWay(double x0, double y0, double c0, double sign, std::vector<double>& out, std::vector<double>& cs,
-                     bool& closed) const;
+    ClosedForm solve(const Family& fa, const Box& view) const;
+    ClosedForm solve(const Ode& ode) const;
 };
 
 }  // namespace ot

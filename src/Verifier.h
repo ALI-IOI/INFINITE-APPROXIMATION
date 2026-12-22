@@ -2,6 +2,8 @@
 //
 // Two curves cross at a right angle exactly when their slopes multiply to -1:
 //        m_family(x, y) * m_trajectory(x, y) = -1.
+// (In polar coordinates the two values of dr/dθ multiply to -r². At another angle α the test is
+//        (m_trajectory - m_family) / (1 + m_family * m_trajectory) = tan α.)
 // The engine checks this directly, in the strongest way it can:
 //   "symbolic": there is a closed form: substitute the two slopes, simplify the product, and get the number -1.
 //   "numeric" : otherwise, measure the angle between the family (direction exact, from F) and the drawn
@@ -14,7 +16,7 @@
 #include <string>
 #include <vector>
 
-#include "FamilyAnalyzer.h"
+#include "Family.h"
 #include "Solver.h"
 #include "Types.h"
 
@@ -26,17 +28,18 @@ struct Verification {
     bool holds = false;
     std::string familySlope, trajectorySlope, product;                 // plain text ("" when not applicable)
     std::string familySlopeTex, trajectorySlopeTex, productTex;        // the same as LaTeX
-    std::string equationTex;     // symbolic only: (m_family)(m_trajectory) = product, as LaTeX
+    std::string equation;        // symbolic only: the whole check as plain text
+    std::string equationTex;     // the same as LaTeX
     std::string say;             // symbolic only: the same equation in words
     int samples = 0;            // numeric only: points where the angle was measured
     int skipped = 0;             // numeric only: points left out (singular points and sharp bends)
-    double maxDeviation = NAN;   // numeric only: largest |cos(angle)| between the two directions
+    double maxDeviation = NAN;   // numeric only: largest |sin(measured - wanted angle)|; for 90 degrees this is |cos(angle)|
     double tolerance = NAN;      // numeric only: the |cos(angle)| the engine accepts
     std::string note;            // one sentence for the page
 };
 
 // traj: the drawn trajectories (used for the numeric check only).
-Verification verifyBySubstitution(const FamilyAnalyzer& fa, const ClosedForm& cf, const std::vector<Polyline>& traj,
+Verification verifyBySubstitution(const Family& fa, const ClosedForm& cf, const std::vector<Polyline>& traj,
                                   const Box& view);
 
 }  // namespace ot

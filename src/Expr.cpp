@@ -252,6 +252,9 @@ std::string Mul::str() const {
     if (r->prec() <= P_MUL || r->prec() == P_NEG) rs = "(" + rs + ")";
     bool needDot = std::isdigit(static_cast<unsigned char>(rs[0])) || rs[0] == '.' ||
                    l->kind() == Kind::Pow || l->kind() == Kind::Func;
+    // c·sin(t), not csin(t)
+    const Node& head = r->kind() == Kind::Pow ? *static_cast<const Pow&>(*r).l : *r;
+    if (head.kind() == Kind::Func && std::isalpha(static_cast<unsigned char>(rs[0])) && !std::isdigit(static_cast<unsigned char>(ls.back())) && ls.back() != ')') needDot = true;
     if (needDot && ls.back() == ')' && rs[0] == '(') needDot = false;  // (a)(b)
     return ls + (needDot ? "·" : "") + rs;
 }

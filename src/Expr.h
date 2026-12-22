@@ -86,7 +86,7 @@ public:
     double eval(const Env& env) const override { return env.v[index]; }
     Ptr derive(int var) const override;
     std::string str() const override { return name; }
-    std::string tex() const override { return name; }
+    std::string tex() const override { return name == "\xCE\xB8" ? "\\theta" : name; }
     int prec() const override { return P_ATOM; }
     bool dependsOn(int var) const override { return var == index; }
     Ptr substitute(int var, const Ptr& with) const override;
@@ -223,7 +223,7 @@ bool isNum(const Ptr& p);             // is p a plain (unnamed) number?
 
 // Turns a double into short text: 2, -3, 1/2, 0.125, ...
 std::string formatNumber(double v);
-// The same number as LaTeX: 2, -3, rac{1}{2}, 0.125, 1.5	imes10^{-5}
+// The same number as LaTeX: 2, -3, \frac{1}{2}, 0.125, 1.5\times10^{-5}
 std::string texNumber(double v);
 
 }  // namespace ot

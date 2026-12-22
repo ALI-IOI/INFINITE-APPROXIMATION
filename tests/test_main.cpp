@@ -91,7 +91,7 @@ static Inputs base(const char* type, const std::string& eq, const char* cs = "-3
 // Value of a constant expression typed in a number field.
 static double value(const std::string& text) {
     try {
-        return Parser('\0', false).parseExpression(text)->eval(Env());
+        return Parser('\0', Vars::None).parseExpression(text)->eval(Env());
     } catch (const InputError&) {
         return NAN;
     }
@@ -102,6 +102,8 @@ static std::string repeat(const std::string& s, int n) {
     for (int i = 0; i < n; ++i) out += s;
     return out;
 }
+
+void commandTests(void (*check)(bool, const std::string&, const std::string&));  // test_commands.cpp
 
 int main() {
     // ---- the worked examples ----
@@ -270,6 +272,8 @@ int main() {
           plainEnglish("From the family: c = y/x"));
     check(plainEnglish("y = c e^x", 'c').find("c e to the power x") != std::string::npos, "plainEnglish: powers",
           plainEnglish("y = c e^x", 'c'));
+
+    commandTests([](bool pass, const std::string& name, const std::string& detail) { check(pass, name, detail); });
 
     std::cout << "\n" << checks - failures << " of " << checks << " checks passed\n";
     std::cout << (failures ? std::to_string(failures) + " FAILURE(S)" : std::string("ALL TESTS PASSED")) << "\n";

@@ -4,6 +4,7 @@
 #include <cctype>
 #include <cmath>
 #include <cstdlib>
+#include <cstring>
 
 #ifndef M_PI  // not in standard C++ (MinGW with -std=c++17 leaves them out)
 #define M_PI 3.14159265358979323846
@@ -16,7 +17,7 @@
 
 namespace ot {
 
-Tokenizer::Tokenizer(char paramName, bool allowXY) : param_(paramName), allowXY_(allowXY) {}
+Tokenizer::Tokenizer(char paramName, Vars vars) : param_(paramName), vars_(vars) {}
 
 std::string Tokenizer::normalize(const std::string& s) {
     // UTF-8 byte sequences of symbols often copied from PDFs or Word.
@@ -27,7 +28,8 @@ std::string Tokenizer::normalize(const std::string& s) {
                                {"\xE2\x8B\x85", "*"},   // ⋅ dot operator
                                {"\xC2\xB2", "^2"},      // ²
                                {"\xC2\xB3", "^3"},      // ³
-                               {"\xCF\x80", "pi"}};     // π
+                               {"\xCF\x80", "pi"},     // π
+                               {"\xCE\xB8", "t"}};      // θ
     std::string out = s;
     for (const Rep& r : reps) {
         std::string from = r.from;
@@ -130,6 +132,11 @@ void Tokenizer::splitWord(const std::string& word, int pos, std::vector<Token>& 
     while (i < word.size()) {
         int p = pos + static_cast<int>(i);
         bool matched = false;
+        if (vars_ == Vars::Polar && word.compare(i, 5, "theta") == 0) {
+            out.push_back(Token{TokType::Var, "\xCE\xB8", 0, X, p});
+            i += 5;
+            continue;
+        }
         for (const std::string& f : knownFunctions()) {           // functions first (longest)
             if (word.compare(i, f.size(), f) == 0) {
                 out.push_back(Token{TokType::Func, f, 0, -1, p});
@@ -146,17 +153,21 @@ void Tokenizer::splitWord(const std::string& word, int pos, std::vector<Token>& 
         }
         char ch = word[i];
         Token t{TokType::Var, std::string(1, ch), 0, -1, p};
-        if (allowXY_ && ch == 'x') t.varIndex = X;
-        else if (allowXY_ && ch == 'y') t.varIndex = Y;
+        const char* names = vars_ == Vars::XY ? "xy" : vars_ == Vars::Polar ? "tr" : vars_ == Vars::T ? "t" : vars_ == Vars::UV ? "uv" : "";
+        const char* hit = std::strchr(names, ch);
+        if (hit) {
+            t.varIndex = hit == names ? X : Y;
+            if (vars_ == Vars::Polar && ch == 't') t.text = "\xCE\xB8";  // shown as θ
+        }
         else if (param_ != '\0' && ch == param_) t.varIndex = C;
         else if (ch == 'e') { t.type = TokType::Const; t.value = M_E; }
         else {
-            std::string allowed = allowXY_ ? "x, y" : "";
+            std::string allowed = vars_ == Vars::XY ? "x, y" : vars_ == Vars::Polar ? "r, t (the angle)" : vars_ == Vars::T ? "t" : vars_ == Vars::UV ? "u, v" : "";
             if (param_ != '\0') allowed += std::string(", the parameter ") + param_;
             if (allowed.empty()) allowed = "numbers";
             throw InputError(std::string("Unknown symbol '") + ch + "' at position " + std::to_string(p) +
                              ". Only " + allowed + ", pi, e and functions such as sin, cos, exp, ln, sqrt are allowed." +
-                             (allowXY_ ? " A family must have exactly one parameter." : ""));
+                             (param_ != '\0' ? " A family must have exactly one parameter." : ""));
         }
         out.push_back(t);
         ++i;
