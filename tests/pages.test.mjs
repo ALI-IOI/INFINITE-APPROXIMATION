@@ -72,3 +72,12 @@ test("gallery: more than 40 families, unique ids, valid inputs", () => {
   assert.equal(new Set(FAMILIES.map((f) => f.id)).size, FAMILIES.length);
   for (const f of FAMILIES) { assert.ok(check(inputsOf(f)), f.id); assert.ok(f.note && f.name && f.group, f.id); assert.ok(!f.v || f.v[0] < f.v[1] && f.v[2] < f.v[3], f.id); }
 });
+test("a problem set fits in one link and is checked when it is read", async () => {
+  const { pack, unpack, MOST } = await import("../web/js/problems.js"), { byId } = await import("../web/js/families.js");
+  const set = { title: "Week 3 & 4", items: [{ id: "lines", inp: inputsOf(byId("lines")) }, { inp: check({ type: "implicit", eq: "x^2 + y = c & 1", c: "1, 2" }) }] };
+  assert.deepEqual(unpack(pack(set), byId, inputsOf), set);
+  assert.equal(unpack("t=x&i=nothing,<b>", byId, inputsOf), null);
+  assert.equal(unpack("q=" + "a".repeat(20000), byId, inputsOf), null);
+  const many = unpack("i=" + FAMILIES.map((f) => f.id).join(",") + "&q=eq%3Dy%3Dc" + "&q=eq%3Dy%3Dcx".repeat(40) + "&t=" + "t".repeat(300), byId, inputsOf);
+  assert.equal(many.items.length, MOST); assert.equal(many.title.length, 80);
+});

@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>Worksheet with answer sheet: Infinite Approximation</title>
+<meta name="description" content="Make a printable worksheet on orthogonal trajectories, with an answer sheet worked out by the engine and one link for a class.">
+<meta name="author" content="Mohammad Ali Gazi (Rihito)">
+<meta name="theme-color" content="#07120E">
+<link rel="canonical" href="https://ali-ioi.github.io/INFINITE-APPROXIMATION/worksheet.html">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://ali-ioi.github.io/INFINITE-APPROXIMATION/worksheet.html">
+<meta property="og:title" content="Worksheet with answer sheet: Infinite Approximation">
+<meta property="og:description" content="Make a printable worksheet on orthogonal trajectories, with an answer sheet worked out by the engine and one link for a class.">
+<meta property="og:image" content="https://ali-ioi.github.io/INFINITE-APPROXIMATION/web/og-image.png">
+<link rel="icon" href="web/icon.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="preload" href="web/fonts/marcellus.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="web/ds/rihito.css">
+<link rel="stylesheet" href="web/app.css">
+<link rel="stylesheet" href="web/pages.css">
+<script type="module" src="web/js/worksheet.js"></script>
+<link rel="stylesheet" href="web/journey.css">
+<script src="web/journey.js" defer data-drift="scales" data-reveal="main .none" data-marks="h1, main h2"></script>
+</head>
+<body class="r">
+<a class="r-skip" href="#main">Skip to the content</a>
+<header class="r-header"><div class="r-wrap">
+  <a class="r-brand" href="https://ali-ioi.github.io/">Rihito</a>
+  <nav class="r-nav" aria-label="Main">
+    <a href="./">Tool</a>
+    <a href="gallery.html">Gallery</a>
+    <a href="learn.html">Learn</a>
+    <a href="practice.html">Practice</a>
+    <a href="lab.html">Lab</a>
+    <a href="notebook.html">Notebook</a>
+    <a href="history.html">History</a>
+    <a href="https://github.com/ALI-IOI/INFINITE-APPROXIMATION">Source</a>
+  </nav>
+    <button type="button" class="theme-btn" id="theme-btn" aria-label="Switch between the light and the dark theme">
+      <svg class="sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg>
+      <svg class="moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 14.5A8.5 8.5 0 1 1 9.5 3.5a7 7 0 0 0 11 11z"/></svg>
+      <span id="theme-label">Light</span>
+    </button>
+</div></header>
+
+<section class="lair lair--page" aria-labelledby="page-title">
+  <div class="r-wrap lair-in">
+    <div class="app-head">
+      <h1 id="page-title">Worksheet</h1>
+      <p class="lede">Choose problems, print them, and get the answer sheet from the engine. Or send the whole set to a class as one link.</p>
+    </div>
+  </div>
+  <div class="serpent" aria-hidden="true"></div>
+</section>
+
+<main id="main" class="r-wrap app">
+  <p class="help bad" id="engine-note" role="alert" hidden></p>
+
+  <section class="no-print" id="builder" aria-labelledby="h-build" hidden>
+    <h2 id="h-build">Choose the problems</h2>
+    <div class="field"><label for="title">Title</label><input type="text" id="title" class="r-input" maxlength="80" value="Orthogonal trajectories"></div>
+    <div class="field">
+      <p class="lbl" id="choose-label">From the gallery</p>
+      <div class="choose" id="choose" role="group" tabindex="0" aria-labelledby="choose-label"></div>
+    </div>
+    <form class="field" id="own" novalidate>
+      <label for="own-eq">Your own equation</label>
+      <div class="row">
+        <div class="grow"><input type="text" id="own-eq" class="r-input eq" maxlength="300" placeholder="y = c x^5" spellcheck="false" autocapitalize="off" autocomplete="off"></div>
+        <div><label for="own-type">Type</label><select id="own-type" class="r-input"><option value="implicit">x and y</option><option value="polar">r and t (polar)</option></select></div>
+        <button type="submit" class="r-btn r-btn--quiet small-btn">Add</button>
+      </div>
+      <p class="help" id="own-note" role="status">The parameter is c.</p>
+      <ul class="charge-list" id="own-list"></ul>
+    </form>
+    <label class="tick"><input type="checkbox" id="with-space" checked> Leave space to work</label>
+    <label class="tick"><input type="checkbox" id="with-answers" checked> Add the answer sheet on its own page</label>
+    <p class="help" id="count" role="status"></p>
+    <p><button type="button" class="r-btn" id="print" disabled>Print</button></p>
+    <h2>One link for the class</h2>
+    <p>The link opens this set without the answers. Each problem leads to the practice page, where the engine checks the work. The set is in the link itself; nothing is stored on a server.</p>
+    <div class="row">
+      <div class="grow"><label for="link">Link</label><input type="text" id="link" class="r-input linkbox" readonly></div>
+      <button type="button" class="r-btn r-btn--quiet small-btn" id="copy" disabled>Copy the link</button>
+    </div>
+  </section>
+
+  <p class="no-print" id="student" hidden><button type="button" class="r-btn r-btn--quiet" id="student-print">Print this set</button></p>
+
+  <article class="r-card sheet" id="sheet" aria-labelledby="sheet-title" hidden>
+    <h2 id="sheet-title"></h2>
+    <div class="name-line"><span>Name</span><span>Date</span></div>
+    <p id="sheet-task"></p>
+    <ol id="problems"></ol>
+    <section class="answers" id="answers" aria-labelledby="h-answers" hidden>
+      <h2 id="h-answers">Answer sheet</h2>
+      <p>Other forms can be right as well: 2y = x + k and x &minus; 2y = k are the same lines.</p>
+      <ol id="answer-list"></ol>
+    </section>
+  </article>
+</main>
+
+<footer class="r-footer"><div class="r-wrap">
+  <span>© 2026 Mohammad Ali Gazi (Rihito)</span>
+  <span class="r-cluster"><a href="https://ali-ioi.github.io/">All projects</a><a href="https://github.com/ALI-IOI/INFINITE-APPROXIMATION">Source code on GitHub</a></span>
+</div></footer>
+</body>
+</html>

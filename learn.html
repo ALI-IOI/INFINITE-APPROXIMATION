@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>Learn orthogonal trajectories in six short lessons: Infinite Approximation</title>
+<meta name="description" content="Six short lessons on orthogonal trajectories with live graphs, and the common mistakes with what the engine says about them.">
+<meta name="author" content="Mohammad Ali Gazi (Rihito)">
+<meta name="theme-color" content="#07120E">
+<link rel="canonical" href="https://ali-ioi.github.io/INFINITE-APPROXIMATION/learn.html">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://ali-ioi.github.io/INFINITE-APPROXIMATION/learn.html">
+<meta property="og:title" content="Learn orthogonal trajectories in six short lessons: Infinite Approximation">
+<meta property="og:description" content="Six short lessons on orthogonal trajectories with live graphs, and the common mistakes with what the engine says about them.">
+<meta property="og:image" content="https://ali-ioi.github.io/INFINITE-APPROXIMATION/web/og-image.png">
+<link rel="icon" href="web/icon.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="preload" href="web/fonts/marcellus.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="web/ds/rihito.css">
+<link rel="stylesheet" href="web/app.css">
+<link rel="stylesheet" href="web/pages.css">
+<script type="module" src="web/js/learn.js"></script>
+<link rel="stylesheet" href="web/journey.css">
+<script src="web/journey.js" defer data-drift="scales" data-reveal="main .wrongs .r-card" data-marks="h1, main h2"></script>
+</head>
+<body class="r">
+<a class="r-skip" href="#main">Skip to the content</a>
+<header class="r-header"><div class="r-wrap">
+  <a class="r-brand" href="https://ali-ioi.github.io/">Rihito</a>
+  <nav class="r-nav" aria-label="Main">
+    <a href="./">Tool</a>
+    <a href="gallery.html">Gallery</a>
+    <a href="learn.html" aria-current="page">Learn</a>
+    <a href="practice.html">Practice</a>
+    <a href="lab.html">Lab</a>
+    <a href="notebook.html">Notebook</a>
+    <a href="history.html">History</a>
+    <a href="https://github.com/ALI-IOI/INFINITE-APPROXIMATION">Source</a>
+  </nav>
+    <button type="button" class="theme-btn" id="theme-btn" aria-label="Switch between the light and the dark theme">
+      <svg class="sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg>
+      <svg class="moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 14.5A8.5 8.5 0 1 1 9.5 3.5a7 7 0 0 0 11 11z"/></svg>
+      <span id="theme-label">Light</span>
+    </button>
+</div></header>
+
+<section class="lair lair--page" aria-labelledby="page-title">
+  <div class="r-wrap lair-in">
+    <div class="app-head">
+      <h1 id="page-title">Learn</h1>
+      <p class="lede">Six short lessons, from one equation to a second family that crosses the first at right angles. Every graph is live: move it, click it, change it.</p>
+    </div>
+  </div>
+  <div class="serpent" aria-hidden="true"></div>
+</section>
+
+<main id="main" class="r-wrap app">
+  <p class="help bad" id="engine-note" role="alert" hidden></p>
+  <nav aria-label="Lessons">
+    <ol class="contents">
+      <li><a href="#l1">A family is one equation with a free number</a></li>
+      <li><a href="#l2">A point names its curve</a></li>
+      <li><a href="#l3">The slope, without the parameter</a></li>
+      <li><a href="#l4">The swap: −1 over the slope</a></li>
+      <li><a href="#l5">Solve, then check</a></li>
+      <li><a href="#l6">When curves share an edge: envelopes</a></li>
+      <li><a href="#mistakes">Common mistakes</a></li>
+    </ol>
+  </nav>
+  <section class="lesson" aria-labelledby="l1">
+    <div>
+      <h2 id="l1">1. A family is one equation with a free number</h2>
+      <p>The equation y = x² is one curve. Put a letter in front, y = c x², and it becomes a whole set of curves, one for each value of c. The letter is called the parameter, and the set is called a one-parameter family.</p>
+      <p>Two things to notice while you drag. All the curves share the same rule, so they look related. And c does not change along a curve: it is the name of the curve, not a place on it.</p>
+    </div>
+    <div class="r-card live">
+      <canvas id="g1" role="img" aria-label="The family y equals c x squared in grey, with one curve in green"></canvas>
+      <div class="under">
+        <label for="s1">Choose the curve</label>
+        <input type="range" id="s1" min="-2" max="2" step="0.02" value="0.5">
+        <p><output for="s1" id="o1"></output></p>
+      </div>
+    </div>
+  </section>
+  <section class="lesson" aria-labelledby="l2">
+    <div>
+      <h2 id="l2">2. A point names its curve</h2>
+      <p>Choose any point that is not on the y-axis. Only one of these parabolas passes through it, because the equation can be solved for c:</p>
+      <p class="formula"><span data-tex="y = c\,x^2 \quad\Rightarrow\quad c = \frac{y}{x^2}">y = c x² ⇒ c = y/x²</span></p>
+      <p>So c depends on where you stand. That is the key to the next lesson: at a point, everything about the curve through it can be said with x and y alone.</p>
+      <p>On the y-axis it fails. All the parabolas meet at the origin, and no parabola reaches the rest of the axis. Such points are called singular.</p>
+    </div>
+    <div class="r-card live">
+      <canvas id="g2" class="pick" role="img" aria-label="The curve of the family through a chosen point"></canvas>
+      <div class="under">
+        <form class="row" id="p2" novalidate>
+          <div><label for="x2">x</label><input type="text" id="x2" class="r-input" value="1.5" inputmode="decimal" maxlength="12"></div>
+          <div><label for="y2">y</label><input type="text" id="y2" class="r-input" value="1" inputmode="decimal" maxlength="12"></div>
+          <button type="submit" class="r-btn r-btn--quiet small-btn">Show the curve</button>
+        </form>
+        <p id="o2" aria-live="polite">Click the graph or type a point.</p>
+      </div>
+    </div>
+  </section>
+  <section class="lesson" aria-labelledby="l3">
+    <div>
+      <h2 id="l3">3. The slope, without the parameter</h2>
+      <p>Differentiate y = c x² and you get dy/dx = 2c x. This still needs c. Lesson 2 told you what c is at a point, so put that in:</p>
+      <p class="formula"><span data-tex="\frac{dy}{dx} = 2cx = 2\cdot\frac{y}{x^2}\cdot x = \frac{2y}{x}">dy/dx = 2c x = 2 · (y/x²) · x = 2y/x</span></p>
+      <p>This is the differential equation of the family. It says which way the family runs at each point, without mentioning any single curve. The short lines in the graph are exactly that: 2y/x, drawn at many points.</p>
+      <p>This step is called eliminating the parameter. Most wrong answers come from skipping it.</p>
+    </div>
+    <div class="r-card live">
+      <canvas id="g3" role="img" aria-label="Short lines that show the slope of the family at many points"></canvas>
+      <div class="under">
+        <label class="tick"><input type="checkbox" id="c3"> Show the curves as well</label>
+        <label class="tick"><input type="checkbox" id="t3"> Show the perpendicular directions</label>
+      </div>
+    </div>
+  </section>
+  <section class="lesson" aria-labelledby="l4">
+    <div>
+      <h2 id="l4">4. The swap: −1 over the slope</h2>
+      <p>Two lines cross at a right angle when their slopes multiply to −1. So wherever the family has slope m, the curves we are looking for must have slope −1/m:</p>
+      <p class="formula"><span data-tex="\frac{dy}{dx} = \frac{2y}{x} \quad\longrightarrow\quad \frac{dy}{dx} = -\frac{x}{2y}">dy/dx = 2y/x → dy/dx = −x/(2y)</span></p>
+      <p>Nothing has been solved yet. We only wrote down the differential equation of a second family, whose curves are called the orthogonal trajectories of the first.</p>
+      <p>The right angle is a choice. For another angle α with tangent T, the slope is (m + T)/(1 − mT). Move the slider and see how the second curve turns.</p>
+    </div>
+    <div class="r-card live">
+      <canvas id="g4" class="pick" role="img" aria-label="One curve of the family and one trajectory, with both tangents and the angle between them"></canvas>
+      <div class="under">
+        <label for="s4">Crossing angle: <span id="n4">90°</span></label>
+        <input type="range" id="s4" min="10" max="170" step="1" value="90">
+        <p id="o4" aria-live="polite">Click the graph to choose another point.</p>
+      </div>
+    </div>
+  </section>
+  <section class="lesson" aria-labelledby="l5">
+    <div>
+      <h2 id="l5">5. Solve, then check</h2>
+      <p>What remains is an ordinary differential equation. Here the variables can be separated, everything with y on one side and everything with x on the other:</p>
+      <p class="formula"><span data-tex="2y\,dy = -x\,dx \quad\Rightarrow\quad y^2 = -\frac{x^2}{2} + K \quad\Rightarrow\quad x^2 + 2y^2 = k">2y dy = −x dx ⇒ y² = −x²/2 + K ⇒ x² + 2y² = k</span></p>
+      <p>These are ellipses. The constant of the integration is the parameter of the new family.</p>
+      <p>To check an answer, differentiate it and compare with the line you started from. The engine does the same: it never prints a formula that it has not differentiated back.</p>
+    </div>
+    <div class="r-card live">
+      <canvas id="g5" role="img" aria-label="A family in grey and its orthogonal trajectories in green"></canvas>
+      <div class="under">
+        <div class="row"><div class="grow"><label for="f5">Family</label><select id="f5" class="r-input"></select></div></div>
+        <ol class="mini-steps" id="o5" aria-live="polite"></ol>
+      </div>
+    </div>
+  </section>
+  <section class="lesson" aria-labelledby="l6">
+    <div>
+      <h2 id="l6">6. When curves share an edge: envelopes</h2>
+      <p>Sometimes the curves of a family crowd against a line or a curve that none of them crosses. That border is the envelope: at each of its points it touches one member of the family.</p>
+      <p>To find it, ask where two neighbouring members meet. That happens where the equation and its derivative with respect to c hold at once:</p>
+      <p class="formula"><span data-tex="F(x, y, c) = 0 \quad\text{and}\quad \frac{\partial F}{\partial c}(x, y, c) = 0">F(x, y, c) = 0 and ∂F/∂c (x, y, c) = 0</span></p>
+      <p>Because the envelope has the same direction as the member it touches, it solves the differential equation of the family too. But it belongs to no value of c, so the general solution misses it. It is called a singular solution.</p>
+      <p>The third example has a picture behind it: a stone is thrown from the origin at one speed, in any direction. The envelope is the edge of the region it can reach.</p>
+    </div>
+    <div class="r-card live">
+      <canvas id="g6" role="img" aria-label="A family in grey and its envelope in gold"></canvas>
+      <div class="under">
+        <div class="row"><div class="grow"><label for="f6">Family</label><select id="f6" class="r-input"></select></div></div>
+        <div id="o6" aria-live="polite"></div>
+      </div>
+    </div>
+  </section>
+  <section aria-labelledby="mistakes">
+    <h2 id="mistakes">Common mistakes</h2>
+    <p>Each wrong answer below is sent to the engine when you reach it. It compares directions at many points, so it does not care how the answer is written.</p>
+    <ul class="wrongs" id="wrongs"></ul>
+    <p><a href="practice.html">Now try it yourself on the practice page.</a></p>
+  </section>
+</main>
+
+<footer class="r-footer"><div class="r-wrap">
+  <span>© 2026 Mohammad Ali Gazi (Rihito)</span>
+  <span class="r-cluster"><a href="https://ali-ioi.github.io/">All projects</a><a href="https://github.com/ALI-IOI/INFINITE-APPROXIMATION">Source code on GitHub</a></span>
+</div></footer>
+</body>
+</html>

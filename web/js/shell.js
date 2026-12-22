@@ -20,6 +20,8 @@ document.getElementById("theme-btn")?.addEventListener("click", () => {
 });
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { if (!root.getAttribute("data-theme")) show(); });
 show();
+const here = document.querySelector('.r-nav [aria-current="page"]');   // on a phone the links scroll sideways: bring this page's link into view
+if (here) here.parentElement.scrollLeft = here.offsetLeft - here.parentElement.offsetLeft - 24;
 document.fonts?.ready.then(() => dispatchEvent(new Event("themechange")));   // canvases drew their labels in a fallback font
 
 // The page works offline after the first visit (sw.js). Not inside a frame: an embedded graph leaves nothing behind.
