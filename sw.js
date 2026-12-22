@@ -2,7 +2,7 @@
 // The network always comes first, so a new version is never hidden behind an old copy. The copy is one whole release: all
 // files are fetched together when this worker is installed, and nothing is added later, so old and new files never mix.
 // offline.mjs writes the name and the two lists; the name changes whenever one of the files does.
-const CACHE = "ia-ac1e202a912cba3f";   // caches of this site start with "ia-"; other sites on the same address keep theirs
+const CACHE = "ia-9cf18bae90972380";   // caches of this site start with "ia-"; other sites on the same address keep theirs
 const FILES = [
   "embed.html",
   "gallery.html",
@@ -45,6 +45,7 @@ const FILES = [
   "web/ortho.js",
   "web/ortho.wasm",
   "web/pages.css",
+  "web/qr-live.js",
   "web/scales.svg",
   "web/serpent.webp",
   "web/vendor/katex/fonts/KaTeX_AMS-Regular.woff2",

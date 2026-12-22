@@ -235,3 +235,19 @@ sup { font-size: .72em; line-height: 0; }
   .r-card { padding: var(--r-3); }
   .graph-card { padding: 0; }
 }
+
+/* fingers: links on their own need the height the buttons already have */
+@media (pointer: coarse) {
+  .r-brand { min-height: 44px; align-items: center; }
+  .r-nav a { min-width: 40px; justify-content: center; }
+  .r-footer a { display: inline-block; padding-block: 9px; }
+}
+
+/* the site's own code: a plain drawing, with the moving one laid over it (qr-live.js) */
+.qr-share { display: grid; grid-template-columns: minmax(0, 17rem) minmax(0, 1fr); gap: 1.2rem 2rem; align-items: center; }
+.qr-live { position: relative; aspect-ratio: 1; background: #F7F9FA; }
+.qr-live svg, .qr-live canvas { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; }
+.qr-live svg path { fill: #111; }
+@media (max-width: 34rem) { .qr-share { grid-template-columns: minmax(0, 1fr); } .qr-live { max-width: 17rem; width: 100%; } }
+.pass-on { margin-top: var(--r-7, 3rem); }
+@media print { .pass-on { display: none; } }

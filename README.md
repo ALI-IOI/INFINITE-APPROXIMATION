@@ -68,6 +68,7 @@ web/js/             modules shared by the pages, one script per page, and famili
 web/pages.css       layout of the other pages
 web/app.css         the serpent-house look and layout, on top of the base components in web/ds/
 web/journey.js      drifting scales, marks beside the page, fade-ins, and "Pause motion", which also holds the serpent (web/journey.css)
+web/qr-live.js      the QR code that builds itself out of the snake; the same file in all four sites
 web/serpent.js      the 3D serpents and 3D plot, bundled with three.js (built from scene/)
 web/serpent.glb     the serpent's head, modelled by scene/serpent.py in Blender; web/serpent.webp is its still picture
 scene/              source of the 3D part: `cd scene && npm ci && npm run build`
