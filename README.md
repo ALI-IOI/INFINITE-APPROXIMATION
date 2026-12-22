@@ -50,7 +50,7 @@ slope field; isoclines; envelope; a race of Euler, midpoint and RK4 with the mea
 | [Notebook](https://ali-ioi.github.io/INFINITE-APPROXIMATION/notebook.html) | your saved graphs, kept in your browser only |
 | [History](https://ali-ioi.github.io/INFINITE-APPROXIMATION/history.html) | six entries, each written from the original text or a translation of it |
 
-After the first visit the site also opens without a network (`sw.js`).
+After the first visit the site also opens without a network (`sw.js`), the 3D view included.
 
 **All the mathematics is C++** (folder `src/`), compiled to WebAssembly (`web/ortho.wasm`). It runs in a
 Web Worker, so the page stays responsive; a calculation that takes more than 4 seconds is stopped with a message.
@@ -61,7 +61,8 @@ JavaScript (`web/app.js`) only reads the input boxes, sends them to the engine a
 ```
 index.html          the page (GitHub Pages serves it from the repository root)
 gallery.html, learn.html, practice.html, worksheet.html, lab.html, notebook.html, history.html, embed.html   the other pages
-sw.js, manifest.webmanifest   offline copy (the network always comes first)
+sw.js, manifest.webmanifest   offline copy, one whole release at a time (the network always comes first)
+offline.mjs         writes the file list and the version of the offline copy into sw.js
 web/app.js          script of the main page: form, drawing, link and downloads
 web/js/             modules shared by the pages, one script per page, and families.js (the list behind the gallery)
 web/pages.css       layout of the other pages
@@ -128,6 +129,7 @@ Works in current Chrome/Edge, Firefox and Safari (15+) on desktop and mobile. Mo
    source ./emsdk_env.sh        # on Windows: emsdk_env.bat
    ```
 2. Build: `./build.sh` → writes `web/ortho.js` and `web/ortho.wasm`. Commit both; CI warns if they differ from a fresh build.
+   After a change to any other file of the site run `node offline.mjs` and commit `sw.js`; the page tests fail when it was forgotten.
 3. Test (needs only g++): `./build_native_tests.sh`. It prints PASS or FAIL for every check and exits with 1 on a failure.
    The page modules: `node --test tests/pages.test.mjs`.
    On Windows, run the scripts in Git Bash or WSL.
@@ -142,7 +144,7 @@ so it works at `https://<username>.github.io/<repository>/`.
 | Box | Example | Notes |
 |---|---|---|
 | Type | Explicit / Implicit / Polar / Parametric | `y = f(x, c)`; `F(x, y, c) = G(x, y, c)`; `r = f(t, c)`, where t is the angle; `x = f(t, c), y = g(t, c)` |
-| Equation | `y = c x^2`, `x^2 + y^2 = c`, `xy = c` | `^` power, `2x` = 2·x, `1e-3` = 0.001, functions `sin cos tan exp ln sqrt abs asin acos atan sinh cosh tanh`, constants `pi`, `e`. `log` means natural log. At most 300 characters. |
+| Equation | `y = c x^2`, `x^2 + y^2 = c`, `xy = c` | `^` power, `2x` = 2·x, `\|x\|` = `abs(x)`, `1e-3` = 0.001, functions `sin cos tan exp ln sqrt abs asin acos atan sinh cosh tanh`, constants `pi`, `e`. `log` means natural log. At most 300 characters. |
 | Parameter | `c` | one letter, not x, y or e |
 | Values | `-3 to 3` or `1, 2, 4` | a range uses "Number of curves" |
 | View | x from −5 to 5, y from −4 to 4 | scales are kept equal; the shorter side is widened |
@@ -168,7 +170,7 @@ points, at the crossing itself) and the exact tangent of the family curve. 0 wou
 check skips crossings at singular points. These are points where every curve of the family
 meets, such as the origin for y = c x², or points where the slope is undefined.
 
-The test program (204 checks) also covers verification by substitution (symbolic, numeric and line families), the LaTeX and readings of the steps, and 17 invalid inputs, each with a clear message such as
+The test program (239 checks) also covers verification by substitution (symbolic, numeric and line families), the LaTeX and readings of the steps, and 17 invalid inputs, each with a clear message such as
 `Invalid information: Division by zero at position 6.` for `y = c/0`, and hostile inputs (an 805-character
 input, 200 and 20,000 nested `sin`, towers of `^x`), which are refused with a message in milliseconds.
 

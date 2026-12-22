@@ -4,6 +4,8 @@ import test from "node:test";
 import { clip, latexReport, stl, texText, thin, tikzFile } from "../web/js/export.js";
 import { check, fromParams, toFields, toParams } from "../web/js/state.js";
 import { FAMILIES, inputsOf } from "../web/js/families.js";
+import { LARGE, served, stamped } from "../offline.mjs";
+import { readFileSync } from "node:fs";
 import { encode } from "../web/js/engine.js";
 
 const memory = new Map();
@@ -63,6 +65,24 @@ test("the notebook refuses what is not a notebook", () => {
   assert.equal(r.added, 1); assert.equal(r.skipped, 2);
   assert.equal(store.fromFile(JSON.stringify({ kind: "infinite-approximation-notebook", graphs: Array(900).fill({ inp: { eq: "y=cx" } }) }), []).all.length, 200);
 });
+test("the notebook keeps what another tab saved", () => {
+  memory.delete("ia-notebook");
+  store.add(check({ eq: "y = c x" })); store.add(check({ eq: "y = c x^2" }));
+  const [b, a] = store.list();                                      // this page has read the list
+  store.add(check({ eq: "y = c x^3" }));                            // another tab saves one more
+  assert.equal(store.change(a.id, { note: "mine" }), "");
+  assert.deepEqual(store.list().map((g) => [g.inp.eq, g.note]), [["y = c x^3", ""], ["y = c x^2", ""], ["y = c x", "mine"]]);
+  store.change(a.id, { name: "from the other tab" }); store.change(a.id, { note: "again" });
+  assert.equal(store.list()[2].name, "from the other tab");         // only the changed field is written
+  const taken = store.take([b.id]);
+  store.add(check({ eq: "y = c x^4" }));
+  assert.equal(store.list().length, 3); assert.equal(store.change(b.id, { note: "x" }), "gone");
+  assert.equal(store.putBack(taken), 1); assert.equal(store.putBack(taken), 0);
+  assert.deepEqual(store.list().map((g) => g.inp.eq).sort(), ["y = c x", "y = c x^2", "y = c x^3", "y = c x^4"]);
+  assert.equal(store.bring(store.toFile([store.entry({ id: "f1", inp: { eq: "y=c+x" } })])).added, 1); assert.equal(store.list().length, 5);
+  assert.equal(store.take(store.list().slice(1).map((g) => g.id)).length, 4); assert.equal(store.list().length, 1);
+  memory.delete("ia-notebook");
+});
 test("practice record", () => {
   store.markDone("solved", "lines"); store.markDone("solved", "lines"); assert.deepEqual(store.done().solved, ["lines"]);
   memory.set("ia-practice", '{"solved":[1,"<b>"],"days":3}'); assert.deepEqual(store.done(), { solved: [], days: [] });
@@ -80,4 +100,13 @@ test("a problem set fits in one link and is checked when it is read", async () =
   assert.equal(unpack("q=" + "a".repeat(20000), byId, inputsOf), null);
   const many = unpack("i=" + FAMILIES.map((f) => f.id).join(",") + "&q=eq%3Dy%3Dc" + "&q=eq%3Dy%3Dcx".repeat(40) + "&t=" + "t".repeat(300), byId, inputsOf);
   assert.equal(many.items.length, MOST); assert.equal(many.title.length, 80);
+});
+test("the offline copy knows the files of this release (run: node offline.mjs)", () => {
+  const sw = readFileSync(new URL("../sw.js", import.meta.url), "utf8"), files = served(), name = (s) => s.match(/const CACHE = "(ia-[0-9a-f]{16})"/)[1];
+  assert.equal(sw.replaceAll("\r\n", "\n"), stamped(sw));
+  for (const f of ["index.html", "gallery.html", "web/app.js", "web/ortho.wasm", "web/js/store.js", ...LARGE]) assert.ok(files.includes(f), f);
+  for (const f of files.filter((n) => n.endsWith(".html"))) for (const [, path] of readFileSync(new URL("../" + f, import.meta.url), "utf8").matchAll(/(?:src|href)="((?:web\/|manifest)[^"#?]+)"/g)) assert.ok(files.includes(path), `${f} uses ${path}`);
+  const read = (v) => (f) => Buffer.from(f === "web/app.js" ? v : "same");
+  assert.notEqual(name(stamped(sw, files, read("a"))), name(stamped(sw, files, read("b"))));            // another file, another name
+  assert.equal(name(stamped(sw.replaceAll("\r\n", "\n"))), name(stamped(sw.replaceAll("\r\n", "\n").replaceAll("\n", "\r\n"))));   // line ends do not matter
 });
