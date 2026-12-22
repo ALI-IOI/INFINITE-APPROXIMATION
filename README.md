@@ -161,5 +161,5 @@ input, 200 and 20,000 nested `sin`, towers of `^x`), which are refused with a me
 
 ## Licence
 
-MIT, see [LICENSE](LICENSE). KaTeX in `web/vendor/katex/` is MIT (Khan Academy and contributors, `web/vendor/katex/LICENSE`). three.js inside `web/serpent.js` is MIT (notice kept in the file). The serpent artwork is original. The fonts Marcellus (`web/fonts/`) and Newsreader and JetBrains Mono (`web/ds/fonts/`) are under the
+MIT, see [LICENSE](LICENSE). KaTeX in `web/vendor/katex/` is MIT (Khan Academy and contributors, `web/vendor/katex/LICENSE`). three.js inside `web/serpent.js` is MIT (`web/vendor/three-LICENSE.txt`). The serpent artwork is original. The fonts Marcellus (`web/fonts/`) and Newsreader and JetBrains Mono (`web/ds/fonts/`) are under the
 SIL Open Font License 1.1 (`OFL-*.txt` beside them).
