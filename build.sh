@@ -13,10 +13,12 @@
 set -e
 cd "$(dirname "$0")"
 
-em++ src/*.cpp -std=c++17 -O3 -fexceptions \
-  -sEXPORTED_FUNCTIONS=_simulate -sEXPORTED_RUNTIME_METHODS=ccall \
+em++ src/*.cpp -std=c++17 -Os -fexceptions \
+  -sEXPORTED_FUNCTIONS=_ask -sEXPORTED_RUNTIME_METHODS=ccall \
   -sALLOW_MEMORY_GROWTH=1 -sENVIRONMENT=worker -sMODULARIZE=1 -sEXPORT_NAME=createOrthoModule \
   -sMIN_SAFARI_VERSION=150000 -sMIN_CHROME_VERSION=85 -sMIN_FIREFOX_VERSION=79 \
   -o web/ortho.js
+
+node offline.mjs   # the offline copy has to know the new engine
 
 echo "wrote web/ortho.js ($(wc -c < web/ortho.js) bytes) and web/ortho.wasm ($(wc -c < web/ortho.wasm) bytes)"

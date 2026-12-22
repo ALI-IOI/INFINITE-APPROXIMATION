@@ -18,12 +18,20 @@ struct Box {
     }
 };
 
+// What a point of the plane does not say by itself: which member of the family passes
+// through it (c) and, for polar and parametric curves, where on that member it is (t).
+// t is NAN when it is not known yet.
+struct Local {
+    double c = 0;
+    double t = NAN;
+};
+
 // One curve to draw: points stored as x0, y0, x1, y1, ...
 struct Polyline {
     std::vector<double> pts;
     double c = NAN;      // parameter value (family curves only)
     bool closed = false; // true when the curve returns to its start (e.g. an ellipse)
-    std::vector<double> cs;  // trajectories of non-linear families: value of c at each point
+    std::vector<Local> at;  // trajectories: the member and its t at each point (empty when a point alone is enough)
     size_t size() const { return pts.size() / 2; }
     double x(size_t i) const { return pts[2 * i]; }
     double y(size_t i) const { return pts[2 * i + 1]; }

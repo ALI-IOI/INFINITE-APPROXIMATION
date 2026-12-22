@@ -104,6 +104,7 @@ Ptr Parser::build(const std::vector<Token>& toks, size_t from, size_t to) const 
                 ops.push(OpEntry{'(', t.pos, t.text[0], ""});
                 expectOperand = true;
                 break;
+            case TokType::Bar: break;   // the tokenizer has turned |x| into abs(x)
             case TokType::RParen: {
                 if (expectOperand) {
                     if (i > from && toks[i - 1].type == TokType::LParen)

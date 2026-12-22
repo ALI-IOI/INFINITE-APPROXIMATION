@@ -1,0 +1,12 @@
+{
+  "name": "Infinite Approximation: orthogonal trajectories",
+  "short_name": "Trajectories",
+  "description": "Type a family of curves and see the curves that cross it at right angles.",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#07120E",
+  "theme_color": "#07120E",
+  "icons": [{ "src": "web/icon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}

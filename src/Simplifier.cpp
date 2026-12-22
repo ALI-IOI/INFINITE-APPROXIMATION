@@ -24,6 +24,12 @@ std::vector<Factor> sortedFactors(const Term& t) {
     std::stable_sort(v.begin(), v.end(), [](const Factor& a, const Factor& b) { return rank(a) < rank(b); });
     return v;
 }
+// Which factors with which powers: equal for terms that can be added.
+std::string signature(const Term& t) {
+    std::string sig;
+    for (auto& kv : t.factors) sig += kv.first + "^" + formatNumber(kv.second.power) + ";";
+    return sig;
+}
 // Writes |c| as p/q with small q when possible.
 void asFraction(double c, double& p, double& q) {
     for (int d = 1; d <= 100; ++d) {
@@ -75,12 +81,34 @@ TermList Simplifier::combineLikeTerms(const TermList& in) {
     TermList out;
     std::vector<std::string> sigs;
     for (const Term& t : in) {
-        std::string sig;  // "signature": which factors with which powers
-        for (auto& kv : t.factors) sig += kv.first + "^" + formatNumber(kv.second.power) + ";";
+        std::string sig = signature(t);
         auto it = std::find(sigs.begin(), sigs.end(), sig);
         if (it == sigs.end()) { sigs.push_back(sig); out.push_back(t); }
         else out[it - sigs.begin()].coef += t.coef;   // 2x + 3x = 5x
     }
+    // A sin²u + A cos²u = A   and   A cosh²u - A sinh²u = A   (A stands for everything else in the term)
+    for (size_t i = 0; i < out.size(); ++i)
+        for (auto& kv : out[i].factors) {
+            if (kv.second.power != 2 || kv.second.base->kind() != Kind::Func) continue;
+            auto& f = static_cast<const Func&>(*kv.second.base);
+            const bool round = f.name == "sin";
+            if (!round && f.name != "sinh") continue;
+            Term partner = out[i];
+            partner.factors.erase(kv.first);
+            const Term rest = partner;
+            partner = multiply(partner, atom(E::func(round ? "cos" : "cosh", f.a), 2)[0]);
+            const std::string want = signature(partner);
+            size_t j = 0;
+            while (j < out.size() && (j == i || signature(out[j]) != want)) ++j;
+            if (j == out.size()) continue;
+            const double a = round ? out[i].coef : -out[i].coef;
+            if (std::fabs(a - out[j].coef) > 1e-12 * std::fabs(a) || a == 0) continue;
+            TermList shorter;
+            for (size_t k = 0; k < out.size(); ++k) if (k != i && k != j) shorter.push_back(out[k]);
+            shorter.push_back(rest);
+            shorter.back().coef = a;
+            return combineLikeTerms(shorter);
+        }
     TermList kept;
     for (const Term& t : out)
         if (std::fabs(t.coef) > 1e-12) kept.push_back(t);
@@ -145,6 +173,17 @@ TermList Simplifier::toTerms(const Ptr& e) {
             bot = multiply(bot, TermList{m});
             if (bot.empty()) return atom(E::div(E::num(1), E::num(0)), 1);
             if (bot.size() == 1) return toTerms(E::div(fromTerms(top), fromTerms(bot)));
+            // A factor of every term of the denominator goes to the top:  v^2/(v + v^3)  ->  v/(1 + v^2)
+            Term common;
+            for (auto& kv : bot[0].factors) {
+                double p = kv.second.power;
+                for (const Term& t : bot) {
+                    auto it = t.factors.find(kv.first);
+                    p = it == t.factors.end() ? 0 : std::min(p, it->second.power);
+                }
+                if (p > 0) common.factors[kv.first] = Factor{kv.second.base, -p};
+            }
+            if (!common.factors.empty()) { top = multiply(top, TermList{common}); bot = multiply(bot, TermList{common}); }
             return multiply(top, atom(fromTerms(bot), -1));
         }
         case Kind::Pow: {
@@ -165,6 +204,21 @@ TermList Simplifier::toTerms(const Ptr& e) {
                     }
                 }
                 if (base.empty()) return {};
+                if (isInteger(n)) {      // (y^2/x^2 + 1)^2  ->  (y^2 + x^2)^2 / x^4
+                    Term m;
+                    for (const Term& t : base)
+                        for (auto& kv : t.factors) {
+                            if (kv.second.power >= 0) continue;
+                            double& p = m.factors.emplace(kv.first, Factor{kv.second.base, 0}).first->second.power;
+                            p = std::max(p, -kv.second.power);
+                        }
+                    if (!m.factors.empty()) {
+                        const TermList whole = multiply(base, TermList{m});
+                        if (whole.size() < 2) return toTerms(E::pow(E::div(fromTerms(whole), fromTerm(m)), ex));
+                        for (auto& kv : m.factors) kv.second.power *= -n;
+                        return multiply(atom(fromTerms(whole), n), TermList{m});
+                    }
+                }
                 return atom(fromTerms(base), n);  // e.g. (x+1)^2 kept as a block
             }
             return atom(E::pow(fromTerms(base), ex), 1);

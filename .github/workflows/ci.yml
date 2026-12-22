@@ -11,15 +11,19 @@ jobs:
   native-tests:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+        with:
+          persist-credentials: false
       - name: Build and run the native tests (g++)
         run: ./build_native_tests.sh
 
   wasm-build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: mymindstorm/setup-emsdk@v14
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: mymindstorm/setup-emsdk@6ab9eb1bda2574c4ddb79809fc9247783eaf9021  # v14
         with:
           version: 7.0.0
       - name: Build the WebAssembly engine
@@ -32,12 +36,16 @@ jobs:
             echo "::warning::web/ortho.js or web/ortho.wasm differ from this Linux build. If you changed src/, run ./build.sh and commit the result."
           fi
 
-  html-validate:
+  pages:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020  # v4.4.0
         with:
           node-version: 22
-      - name: Validate index.html
-        run: npx -y html-validate@9 index.html
+      - name: Test the page modules
+        run: node --test tests/pages.test.mjs
+      - name: Validate the pages
+        run: npx -y html-validate@9 index.html gallery.html learn.html practice.html worksheet.html lab.html notebook.html history.html embed.html

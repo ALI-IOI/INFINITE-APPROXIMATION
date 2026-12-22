@@ -23,10 +23,12 @@ std::string plainEnglish(const std::string& math, char param) {
     std::string s = math;
     s = swapIn(s, "dy/dx", '\x01');
     s = swapIn(s, "dx/dy", '\x02');
+    s = swapIn(s, "dr/d\xCE\xB8", '\x05');                       // dr/dθ
+    s = swapIn(s, "d\xCE\xB8/dr", '\x06');                       // dθ/dr
     s = swapIn(s, "\xE2\x88\x82" "F/" "\xE2\x88\x82" "x", '\x03');  // ∂F/∂x
     s = swapIn(s, "\xE2\x88\x82" "F/" "\xE2\x88\x82" "y", '\x04');  // ∂F/∂y
 
-    const std::string vars = std::string("xyeKkF") + param;
+    const std::string vars = std::string("xyeKkFrtuv") + param;
     std::vector<std::string> words;
     bool insideBars = false;
     for (size_t i = 0; i < s.size();) {
@@ -34,6 +36,8 @@ std::string plainEnglish(const std::string& math, char param) {
         if (std::isspace(ch)) { ++i; continue; }
         if (ch == 1) { words.push_back("d y by d x"); ++i; continue; }
         if (ch == 2) { words.push_back("d x by d y"); ++i; continue; }
+        if (ch == 5) { words.push_back("d r by d theta"); ++i; continue; }
+        if (ch == 6) { words.push_back("d theta by d r"); ++i; continue; }
         if (ch == 3) { words.push_back("partial F by partial x"); ++i; continue; }
         if (ch == 4) { words.push_back("partial F by partial y"); ++i; continue; }
         if (std::isdigit(ch) || (ch == '.' && i + 1 < s.size() && std::isdigit(static_cast<unsigned char>(s[i + 1])))) {
@@ -70,6 +74,12 @@ std::string plainEnglish(const std::string& math, char param) {
         if (startsWith(s, i, "\xE2\x88\x82")) { words.push_back("partial"); i += 3; continue; }       // ∂
         if (startsWith(s, i, "\xC2\xB7")) { words.push_back("times"); i += 2; continue; }             // ·
         if (startsWith(s, i, "\xE2\x88\x92")) { words.push_back("minus"); i += 3; continue; }         // −
+        if (startsWith(s, i, "\xCE\xB8")) { words.push_back("theta"); i += 2; continue; }           // θ
+        if (startsWith(s, i, "\xCE\xB1")) { words.push_back("alpha"); i += 2; continue; }           // α
+        if (startsWith(s, i, "\xCE\xBC")) { words.push_back("mu"); i += 2; continue; }              // μ
+        if (startsWith(s, i, "\xC2\xB0")) { words.push_back("degrees"); i += 2; continue; }         // °
+        if (startsWith(s, i, "\xE2\x86\x92")) { words.push_back("becomes"); i += 3; continue; }     // →
+        if (startsWith(s, i, "\xC2\xB2")) { words.push_back("squared"); i += 2; continue; }         // ²
         if (startsWith(s, i, "\xC2\xB1")) { words.push_back("plus or minus"); i += 2; continue; }     // ±
         if (ch == '=') words.push_back("equals");
         else if (ch == '+') words.push_back("plus");

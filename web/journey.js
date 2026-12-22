@@ -9,9 +9,10 @@
   root.classList.add("jr");
 
   // ---- blocks come into focus: once, as each first comes on screen
-  const seen = new WeakSet();
+  const seen = new WeakSet(), said = new Set();
+  const words = (el) => el.textContent.replace(/\d+/g, "").trim().slice(0, 80);
   const arrive = (el) => {
-    el.classList.add("jr-in"); show.unobserve(el);
+    el.classList.add("jr-in"); show.unobserve(el); said.add(words(el));
     // once it has arrived the element gets its own transitions back
     setTimeout(() => el.classList.remove("jr-wait", "jr-in"), 900);
   };
@@ -20,7 +21,8 @@
   const watch = () => document.querySelectorAll(reveal).forEach((el) => {
     if (seen.has(el)) return; seen.add(el);
     // what is already on screen at first sight stays as it is: nothing that was readable disappears
-    const r = el.getBoundingClientRect(); if (r.height && r.top < innerHeight && r.bottom > 0) return;
+    const r = el.getBoundingClientRect(); if (r.height && r.top < innerHeight && r.bottom > 0) { said.add(words(el)); return; }
+    if (said.has(words(el))) return;   // the page drew its list again: the same block does not arrive twice
     el.classList.add("jr-wait"); show.observe(el);
   });
   addEventListener("beforeprint", () => document.querySelectorAll(".jr-wait").forEach((el) => el.classList.add("jr-in")));
@@ -30,13 +32,16 @@
   let marks = [];
   const rebuild = () => {
     const heads = [...document.querySelectorAll(marksAt)].filter((h) => h.offsetParent && h.textContent.trim());
-    const want = heads.length < 3 ? [] : heads.slice(0, 12);
+    const want = heads.length < 3 ? [] : heads.slice(0, Math.max(3, Math.floor((innerHeight - 160) / 24)));   // as many as fit
     if (want.length === marks.length && want.every((h, i) => marks[i].head === h)) return;
     rail.replaceChildren();
     marks = want.map((head) => {
       const b = document.createElement("button"), label = document.createElement("span");
       b.type = "button"; label.textContent = head.textContent.trim().slice(0, 48); b.append(label);
-      b.addEventListener("click", () => head.scrollIntoView({ behavior: "smooth", block: "start" }));
+      b.addEventListener("click", () => {
+        const held = head.closest(".jr-wait"); if (held) { show.unobserve(held); said.add(words(held)); held.classList.remove("jr-wait", "jr-in"); }   // its place is measured where it will end up
+        head.scrollIntoView({ behavior: root.matches(".jr-paused, .time-stopped") ? "instant" : "smooth", block: "start" });
+      });
       rail.append(b); return { head, b };
     });
     rail.hidden = !marks.length; mark();
@@ -70,16 +75,19 @@
   root.addEventListener("pointerleave", () => ring.classList.remove("jr-on"));
 
   // one switch holds everything still; the 3D scenes read the same class. A page with its own "Stop time" uses that.
+  // Remembered per site: sites that share an address (user.github.io/one, /two) also share localStorage.
+  const own = document.getElementById("stop-time"), KEY = "jr-paused:" + location.pathname.split("/")[1];
   const hold = document.createElement("button"); hold.type = "button"; hold.className = "jr-pause";
   const setHold = (on) => { root.classList.toggle("jr-paused", on); hold.textContent = on ? "Resume motion" : "Pause motion"; };
-  setHold((() => { try { return localStorage.getItem("jr-paused") === "1"; } catch { return false; } })());
-  hold.addEventListener("click", () => { const on = !root.classList.contains("jr-paused"); setHold(on); try { localStorage.setItem("jr-paused", on ? "1" : "0"); } catch { /* this visit only */ } });
+  if (!own) setHold((() => { try { return localStorage.getItem(KEY) === "1"; } catch { return false; } })());
+  hold.addEventListener("click", () => { const on = !root.classList.contains("jr-paused"); setHold(on); try { localStorage.setItem(KEY, on ? "1" : "0"); } catch { /* this visit only */ } });
 
   let due = 0;
   const later = () => { if (!due) due = setTimeout(() => { due = 0; watch(); rebuild(); }, 120); };
   const start = () => {
     document.body.append(sky, rail); if (fine) document.body.append(ring);
-    if (!document.getElementById("stop-time")) document.body.append(hold);
+    const foot = document.querySelector("footer.r-footer, footer.jj-foot, footer");   // it rests just above the footer, so it covers nothing at the end of a page
+    if (!own) foot ? foot.before(hold) : document.body.append(hold);
     watch(); rebuild();
     addEventListener("resize", later);
     addEventListener("scroll", () => { mark(); sweep(); }, { passive: true });

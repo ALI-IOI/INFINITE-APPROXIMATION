@@ -10,16 +10,21 @@
 .jr-pages i { width: .7rem; height: .95rem; background: var(--jr-ink); clip-path: polygon(8% 0, 100% 12%, 84% 100%, 0 82%); }
 @keyframes jr-fall { to { transform: translate3d(3rem, calc(100vh + 4rem), 0) rotate(1.4turn); } }
 .jr-paused .jr-sky i, .time-stopped .jr-sky i { animation-play-state: paused; }
+:is(.jr-paused, .time-stopped) .jr-wait { opacity: 1; filter: none; translate: none; transition: none; }
+:is(.jr-paused, .time-stopped) .jr-ring { display: none; }
+main :is(h1, h2, h3) { scroll-margin-top: var(--jr-top, 1.5rem); }
 .jr-ring { position: fixed; left: -.7rem; top: -.7rem; width: 1.4rem; height: 1.4rem; border: 1px solid var(--jr-ink); border-radius: 50%; pointer-events: none; z-index: 90; opacity: 0; transition: opacity .2s, scale .2s; }
 .jr-ring.jr-on { opacity: .75; }
 .jr-ring.jr-hot { scale: 1.6; }
-.jr-rail { position: fixed; right: .5rem; top: 50%; translate: 0 -50%; z-index: 30; display: flex; flex-direction: column; align-items: flex-end; }
+.jr-rail { position: fixed; right: .2rem; top: 50%; translate: 0 -50%; z-index: 30; display: flex; flex-direction: column; align-items: flex-end; }
 .jr-rail[hidden] { display: none; }
 .jr-rail button { position: relative; width: 1.75rem; display: flex; align-items: center; justify-content: flex-end; gap: .5rem; min-width: 1.75rem; min-height: 1.5rem; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-size: .75rem; cursor: pointer; }
 .jr-rail button::after { content: ""; width: .7rem; height: 1px; background: var(--jr-ink); transition: width .25s; }
 .jr-rail button[aria-current]::after { width: 1.6rem; height: 2px; }
 .jr-rail span { position: absolute; right: 100%; padding: .15rem .45rem; background: var(--jr-paper, Canvas); color: var(--jr-text, CanvasText); opacity: 0; pointer-events: none; white-space: nowrap; }
 .jr-rail button:hover span, .jr-rail button:focus-visible span { opacity: 1; }
-.jr-pause { position: fixed; left: .5rem; bottom: .5rem; z-index: 35; min-height: 1.75rem; padding: .2rem .6rem; border: 1px solid var(--jr-ink); background: var(--jr-paper, Canvas); color: var(--jr-text, CanvasText); font: inherit; font-size: .75rem; cursor: pointer; }
-@media (max-width: 70rem) { .jr-rail { display: none; } }
-@media print { .jr-sky, .jr-ring, .jr-rail, .jr-pause { display: none; } .jr-wait { opacity: 1; filter: none; translate: none; } }
+.jr-pause { display: block; width: max-content; margin: 1.5rem 0 1rem; z-index: 35; min-height: 1.75rem; padding: .2rem .6rem; border: 1px solid var(--jr-ink); background: var(--jr-paper, Canvas); color: var(--jr-text, CanvasText); font: inherit; font-size: .75rem; cursor: pointer; }
+/* this page fills its whole width, so the button waits above the footer and the marks need a wider window */
+@media (max-width: 75rem) { .jr-rail { display: none; } }
+@media (prefers-reduced-motion: reduce) { .jr-sky, .jr-ring, .jr-pause { display: none; } .jr-wait { opacity: 1; filter: none; translate: none; transition: none; } }
+@media print { .jr-sky, .jr-ring, .jr-rail, .jr-pause { display: none; } .jr-wait, .jr-wait.jr-in { opacity: 1; filter: none; translate: none; transition: none; } }

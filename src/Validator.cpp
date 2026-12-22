@@ -29,7 +29,7 @@ double Validator::number(const std::string& text, const std::string& label) {
     requireFilled(text, label);
     double v;
     try {
-        v = Parser('\0', false).parseExpression(text)->eval(Env());
+        v = Parser('\0', Vars::None).parseExpression(text)->eval(Env());
     } catch (const InputError& e) {
         throw InputError("'" + label + "' must be a number (you typed '" + trim(text) + "'). " + e.what());
     }
@@ -83,15 +83,20 @@ Settings Validator::check(const Inputs& in) {
     requireFilled(in.equation, "Equation of the family");
     requireFilled(in.param, "Parameter name");
 
-    if (in.type == "explicit") s.isExplicit = true;
-    else if (in.type == "implicit") s.isExplicit = false;
-    else throw InputError("'Type of equation' must be explicit or implicit.");
+    if (in.type == "explicit") s.type = Settings::Explicit;
+    else if (in.type == "implicit") s.type = Settings::Implicit;
+    else if (in.type == "polar") s.type = Settings::Polar;
+    else if (in.type == "parametric") s.type = Settings::Parametric;
+    else throw InputError("'Type of equation' must be explicit, implicit, polar or parametric.");
 
     std::string p = trim(in.param);
     if (p.size() != 1 || !std::isalpha(static_cast<unsigned char>(p[0])))
         throw InputError("The parameter name must be a single letter such as c or k (you typed '" + p + "').");
     if (p == "x" || p == "y" || p == "e")
         throw InputError("The parameter cannot be called '" + p + "' because that letter already means something. Use c or k.");
+    const bool usesT = s.type == Settings::Polar || s.type == Settings::Parametric;
+    if ((usesT && p == "t") || (s.type == Settings::Polar && p == "r"))
+        throw InputError("The parameter cannot be called '" + p + "' here because that letter already means something. Use c or k.");
     s.param = p[0];
 
     s.cValues = parameterValues(in.cValues, in.nCurves, s.param);
@@ -104,6 +109,24 @@ Settings Validator::check(const Inputs& in) {
     if (s.view.width() > 1e6 || s.view.height() > 1e6 || s.view.width() < 1e-6 || s.view.height() < 1e-6)
         throw InputError("The view range is too large or too small.");
     s.nTraj = wholeNumber(in.nTraj, "Number of orthogonal curves", 1, 60);
+
+    if (!trim(in.angle).empty()) {
+        s.angle = number(in.angle, "Crossing angle");
+        if (s.angle < 1 || s.angle > 179) throw InputError("'Crossing angle' must be from 1 to 179 degrees.");
+    }
+    if (usesT && !trim(in.tRange).empty()) {
+        std::string t = lower(in.tRange);
+        size_t to = t.find(" to ");
+        if (to == std::string::npos) throw InputError("'Range of t' must look like 0 to 2*pi.");
+        s.tMin = number(t.substr(0, to), "Range of t (start)");
+        s.tMax = number(t.substr(to + 4), "Range of t (end)");
+        if (s.tMin >= s.tMax) throw InputError("'Range of t' must go from a smaller to a larger number.");
+        if (s.tMax - s.tMin > 200 || s.tMax - s.tMin < 1e-3 || std::fabs(s.tMin) > 1000)
+            throw InputError("'Range of t' is too large or too small (at most 200 long).");
+    }
+    std::string solver = trim(in.solver);
+    if (!solver.empty() && solver != "rk4" && solver != "adaptive") throw InputError("'Step control' must be rk4 or adaptive.");
+    s.adaptive = solver == "adaptive";
 
     // Equal scale on both axes (like Desmos), so that right angles LOOK right:
     // widen the shorter side of the range until it matches the screen shape.

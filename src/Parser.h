@@ -24,7 +24,7 @@ struct Equation {
 
 class Parser {
 public:
-    explicit Parser(char paramName, bool allowXY = true) : tok_(paramName, allowXY) {}
+    explicit Parser(char paramName, Vars vars = Vars::XY) : tok_(paramName, vars) {}
 
     // "y = c x^2"  ->  lhs = y,  rhs = c*x^2
     Equation parseEquation(const std::string& text) const;

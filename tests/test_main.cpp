@@ -91,7 +91,7 @@ static Inputs base(const char* type, const std::string& eq, const char* cs = "-3
 // Value of a constant expression typed in a number field.
 static double value(const std::string& text) {
     try {
-        return Parser('\0', false).parseExpression(text)->eval(Env());
+        return Parser('\0', Vars::None).parseExpression(text)->eval(Env());
     } catch (const InputError&) {
         return NAN;
     }
@@ -102,6 +102,8 @@ static std::string repeat(const std::string& s, int n) {
     for (int i = 0; i < n; ++i) out += s;
     return out;
 }
+
+void commandTests(void (*check)(bool, const std::string&, const std::string&));  // test_commands.cpp
 
 int main() {
     // ---- the worked examples ----
@@ -148,6 +150,16 @@ int main() {
         check(near(p->eval(Env(1, 0, 0)), 2 * std::exp(1.0), 1e-12), "2e^x is 2 times e to the x");
     }
     check(near(value("2e-1"), 0.2, 1e-12), "2e-1 is scientific notation (0.2)");
+    // Huge coefficients: the printed formula must read back as the same number (it used to be cut after 63 characters,
+    // which lost the "/2" of a fraction).
+    for (const char* text : {"c - 1e100.5x^2", "c - 1e100/2 x^2", "c - 1e300x^2/3", "c + 1e15.5x^2", "c - 123456789012345.5x^2", "c - 1e12x^2", "c - 99999999.5x^2"}) {
+        Parser reader('c');
+        Ptr first = reader.parseExpression(text);
+        const std::string printed = first->str();
+        const double want = first->eval(Env(1, 0, 0)), got = reader.parseExpression(printed)->eval(Env(1, 0, 0));
+        check(std::fabs(got - want) <= 1e-15 * std::fabs(want) && printed.size() < 40, std::string("a huge number is printed whole: ") + text, printed);
+    }
+    check(texNumber(1e100 / 2) == "5\\times10^{99}", "a huge number is typeset with a power of ten", texNumber(1e100 / 2));
 
     // ---- hostile inputs: rejected with a clear message, quickly ----
     hostile("very long input", base("explicit", "y = c" + repeat(" + x", 200)), "too long");
@@ -270,6 +282,8 @@ int main() {
           plainEnglish("From the family: c = y/x"));
     check(plainEnglish("y = c e^x", 'c').find("c e to the power x") != std::string::npos, "plainEnglish: powers",
           plainEnglish("y = c e^x", 'c'));
+
+    commandTests([](bool pass, const std::string& name, const std::string& detail) { check(pass, name, detail); });
 
     std::cout << "\n" << checks - failures << " of " << checks << " checks passed\n";
     std::cout << (failures ? std::to_string(failures) + " FAILURE(S)" : std::string("ALL TESTS PASSED")) << "\n";

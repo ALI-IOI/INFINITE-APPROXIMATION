@@ -5,141 +5,25 @@
 #include <array>
 #include <cmath>
 #include <unordered_map>
-#ifdef OT_DEBUG
-#include <cstdio>
-#endif
 
 namespace ot {
 
-CurveGenerator::CurveGenerator(const FamilyAnalyzer& fa, bool isExplicit, Ptr explicitRhs, const Box& view, const Box& area)
-    : fa_(fa), isExplicit_(isExplicit), rhs_(std::move(explicitRhs)), view_(view), area_(area) {
+CurveGenerator::CurveGenerator(const Family& fa, const Box& view, const Box& area, bool adaptive)
+    : fa_(fa), view_(view), area_(area), adaptive_(adaptive) {
     h_ = std::min(view.width(), view.height()) / 250.0;
 }
 
-// ----------------------------------------------------------------------
-//  Family curves
-// ----------------------------------------------------------------------
 std::vector<Polyline> CurveGenerator::family(const std::vector<double>& cValues) const {
     std::vector<Polyline> out;
-    for (double c : cValues) {
-        if (isExplicit_) explicitCurve(c, out);
-        else marchingSquares(c, out);
-    }
+    for (double c : cValues) fa_.member(c, area_, out);
     return out;
-}
-
-// y = f(x, c): walk along x; start a new piece where the curve leaves the
-// area, is undefined (e.g. ln of a negative number) or jumps (asymptote).
-void CurveGenerator::explicitCurve(double c, std::vector<Polyline>& out) const {
-    const int N = 1000;
-    Box ext = area_.expanded(0.5);
-    Polyline cur;
-    cur.c = c;
-    double prevY = NAN;
-    auto finish = [&]() {
-        if (cur.size() >= 2) out.push_back(cur);
-        cur.pts.clear();
-    };
-    for (int i = 0; i <= N; ++i) {
-        double x = area_.xmin + area_.width() * i / N;
-        double y = rhs_->eval(Env(x, 0, c));
-        bool ok = std::isfinite(y) && y > ext.ymin && y < ext.ymax;
-        if (ok && cur.size() > 0 && std::fabs(y - prevY) > area_.height()) finish();  // jump
-        if (ok) cur.add(x, y);
-        else finish();
-        prevY = y;
-    }
-    finish();
-}
-
-// MARCHING SQUARES: evaluate F on a grid; wherever F changes sign along a
-// grid edge the curve F = 0 crosses that edge (position by linear
-// interpolation). Inside each cell the crossings are joined by a segment,
-// and the segments are then chained into long polylines.
-void CurveGenerator::marchingSquares(double c, std::vector<Polyline>& out) const {
-    const int N = 180;
-    const double dx = area_.width() / N, dy = area_.height() / N;
-    // The grid is shifted by an "odd" fraction of a cell so that grid points
-    // do not fall exactly on nice values such as x = 0 (where F may be exactly 0).
-    const double x0 = area_.xmin - 0.3719 * dx, y0 = area_.ymin - 0.2853 * dy;
-    std::vector<double> v((N + 1) * (N + 1));
-    for (int j = 0; j <= N; ++j)
-        for (int i = 0; i <= N; ++i) v[j * (N + 1) + i] = fa_.evalF(x0 + i * dx, y0 + j * dy, c);
-    auto val = [&](int i, int j) { return v[j * (N + 1) + i]; };
-
-    // Edge numbering: horizontal edges first, then vertical edges.
-    const int HCOUNT = N * (N + 1), TOTAL = HCOUNT + (N + 1) * N;
-    auto hId = [&](int i, int j) { return j * N + i; };              // (i,j)-(i+1,j)
-    auto vId = [&](int i, int j) { return HCOUNT + j * (N + 1) + i; };  // (i,j)-(i,j+1)
-    std::vector<double> ex(TOTAL, NAN), ey(TOTAL, NAN);
-
-    auto crossing = [&](int id, double xa, double ya, double va, double xb, double yb, double vb) {
-        if (!std::isfinite(va) || !std::isfinite(vb) || (va > 0) == (vb > 0)) return;
-        double t = va / (va - vb);
-        double px = xa + t * (xb - xa), py = ya + t * (yb - ya);
-        double fp = fa_.evalF(px, py, c);
-        // A sign change across a pole (e.g. 1/x) is not a real crossing: F stays large there.
-        if (!std::isfinite(fp) || std::fabs(fp) > 0.5 * (std::fabs(va) + std::fabs(vb))) return;
-        ex[id] = px; ey[id] = py;
-    };
-    for (int j = 0; j <= N; ++j)
-        for (int i = 0; i <= N; ++i) {
-            double x = x0 + i * dx, y = y0 + j * dy;
-            if (i < N) crossing(hId(i, j), x, y, val(i, j), x + dx, y, val(i + 1, j));
-            if (j < N) crossing(vId(i, j), x, y, val(i, j), x, y + dy, val(i, j + 1));
-        }
-
-    // Segments inside each cell
-    std::vector<std::array<int, 2>> segs;
-    for (int j = 0; j < N; ++j)
-        for (int i = 0; i < N; ++i) {
-            int bottom = hId(i, j), top = hId(i, j + 1), left = vId(i, j), right = vId(i + 1, j);
-            std::vector<int> e;
-            for (int id : {bottom, right, top, left})
-                if (!std::isnan(ex[id])) e.push_back(id);
-            if (e.size() == 2) segs.push_back({e[0], e[1]});
-            else if (e.size() == 4) {  // saddle cell: use the centre value to decide
-                double centre = fa_.evalF(x0 + (i + 0.5) * dx, y0 + (j + 0.5) * dy, c);
-                if ((centre > 0) == (val(i, j) > 0)) { segs.push_back({bottom, right}); segs.push_back({top, left}); }
-                else { segs.push_back({bottom, left}); segs.push_back({right, top}); }
-            }
-        }
-
-    // Chain segments that share an edge into polylines.
-    std::vector<std::array<int, 2>> adj(TOTAL, {-1, -1});
-    for (int s = 0; s < static_cast<int>(segs.size()); ++s)
-        for (int id : segs[s]) (adj[id][0] < 0 ? adj[id][0] : adj[id][1]) = s;
-    std::vector<bool> used(segs.size(), false);
-    auto walk = [&](int seg, int edge, std::vector<int>& chain) {  // follow from 'edge' away from 'seg'
-        while (true) {
-            int next = adj[edge][0] == seg ? adj[edge][1] : adj[edge][0];
-            if (next < 0 || used[next]) return;
-            used[next] = true;
-            edge = segs[next][0] == edge ? segs[next][1] : segs[next][0];
-            chain.push_back(edge);
-            seg = next;
-        }
-    };
-    for (int s = 0; s < static_cast<int>(segs.size()); ++s) {
-        if (used[s]) continue;
-        used[s] = true;
-        std::vector<int> fwd{segs[s][1]}, back;
-        walk(s, segs[s][1], fwd);
-        walk(s, segs[s][0], back);
-        Polyline p;
-        p.c = c;
-        for (auto it = back.rbegin(); it != back.rend(); ++it) p.add(ex[*it], ey[*it]);
-        p.add(ex[segs[s][0]], ey[segs[s][0]]);
-        for (int id : fwd) p.add(ex[id], ey[id]);
-        if (p.size() >= 3) out.push_back(p);
-    }
 }
 
 // ----------------------------------------------------------------------
 //  Orthogonal trajectories
 // ----------------------------------------------------------------------
 std::vector<Polyline> CurveGenerator::trajectories(const std::vector<Polyline>& fam, int count) const {
-    struct Seed { double x, y, c; };
+    struct Seed { double x, y; Local at; };
     std::vector<Seed> seeds;
 
     // 1) seeds on the family curves (every trajectory must cross them),
@@ -148,7 +32,7 @@ std::vector<Polyline> CurveGenerator::trajectories(const std::vector<Polyline>& 
     for (const Polyline& p : fam) {
         std::vector<Seed> s;
         for (size_t i = 0; i < p.size(); i += 3)
-            if (view_.contains(p.x(i), p.y(i))) s.push_back({p.x(i), p.y(i), p.c});
+            if (view_.contains(p.x(i), p.y(i))) s.push_back({p.x(i), p.y(i), p.at.empty() ? Local{p.c, NAN} : p.at[i]});
         // reorder: middle first, then quarters, then eighths, ...
         std::vector<Seed> spread;
         for (int k = 1; k <= static_cast<int>(s.size()); ++k) {
@@ -164,9 +48,9 @@ std::vector<Polyline> CurveGenerator::trajectories(const std::vector<Polyline>& 
         if (!any) break;
     }
     // 2) evenly spread extra points (only when c has a formula c = c(x, y))
-    if (fa_.linearInC)
+    if (fa_.anywhere())
         for (int k = 1; k <= 400; ++k)
-            seeds.push_back({view_.xmin + halton(k, 2) * view_.width(), view_.ymin + halton(k, 3) * view_.height(), 0});
+            seeds.push_back({view_.xmin + halton(k, 2) * view_.width(), view_.ymin + halton(k, 3) * view_.height(), Local{}});
 
     // Keep trajectories apart: a seed closer than 'sep' to an existing
     // trajectory is skipped.  A grid of buckets makes this check fast.
@@ -195,15 +79,16 @@ std::vector<Polyline> CurveGenerator::trajectories(const std::vector<Polyline>& 
         return true;
     };
 
-    RK4Tracer tracer(fa_, area_, h_);
+    Tracer tracer(fa_, area_, h_, adaptive_);
     std::vector<Polyline> out;
     bool allowCut = false;
     auto tryAdd = [&](const Seed& s, double d) {
         if (!view_.contains(s.x, s.y) || tooClose(s.x, s.y, d)) return false;
-        Polyline p = tracer.trace(s.x, s.y, s.c);
+        Polyline p = tracer.trace(s.x, s.y, s.at);
         if (p.size() < 5 || (p.closed && !allowCut && !fitsInView(p))) return false;
         for (size_t i = 0; i < p.size(); ++i)
             grid[key(cell(p.x(i), area_.xmin), cell(p.y(i), area_.ymin))].push_back({p.x(i), p.y(i)});
+        if (p.closed && p.size() < 60) return false;  // a speck round a singular point, not a curve worth drawing
         out.push_back(std::move(p));
         return true;
     };
@@ -217,7 +102,7 @@ std::vector<Polyline> CurveGenerator::trajectories(const std::vector<Polyline>& 
             // so the picture is as symmetric as the mathematics.  A mirror image
             // is skipped only if it lands on a trajectory already drawn (for
             // example a curve that is its own mirror image).
-            for (auto& m : mirrors) tryAdd({m[0] * s.x + m[1] * s.y, m[2] * s.x + m[3] * s.y, s.c}, 4 * h_);
+            for (auto& m : mirrors) tryAdd({m[0] * s.x + m[1] * s.y, m[2] * s.x + m[3] * s.y, fa_.polar ? Local{} : s.at}, 4 * h_);
         }
     }
     return out;
@@ -232,6 +117,7 @@ std::vector<std::array<double, 4>> CurveGenerator::symmetries() const {
         {0, 1, 1, 0}, {0, -1, -1, 0},                   // mirror in y = x, in y = -x
         {0, -1, 1, 0}, {0, 1, -1, 0}}};                 // quarter turns
     std::vector<std::array<double, 4>> found;
+    if (fa_.parametric) return found;  // a point alone does not say which curve passes through it
     // the view must be centred on the origin, or the mapped seeds fall outside it
     double tol = 0.02 * std::max(view_.width(), view_.height());
     bool centredX = std::fabs(view_.xmin + view_.xmax) <= tol, centredY = std::fabs(view_.ymin + view_.ymax) <= tol;
@@ -242,9 +128,10 @@ std::vector<std::array<double, 4>> CurveGenerator::symmetries() const {
         bool same = true;
         for (int k = 1; k <= 60 && same; ++k) {
             double x = view_.xmin + halton(k, 2) * view_.width(), y = view_.ymin + halton(k, 3) * view_.height();
-            double c1 = 1, c2 = 1, dx1, dy1, dx2, dy2;  // c: starting guess when c is found numerically
-            if (!fa_.orthoDirection(x, y, c1, dx1, dy1) ||
-                !fa_.orthoDirection(m[0] * x + m[1] * y, m[2] * x + m[3] * y, c2, dx2, dy2))
+            Local c1{1, NAN}, c2{1, NAN};  // starting guess when c is found numerically
+            double dx1, dy1, dx2, dy2;
+            if (!fa_.trajectoryDirection(x, y, c1, dx1, dy1) ||
+                !fa_.trajectoryDirection(m[0] * x + m[1] * y, m[2] * x + m[3] * y, c2, dx2, dy2))
                 continue;
             ++tested;
             double mx = m[0] * dx1 + m[1] * dy1, my = m[2] * dx1 + m[3] * dy1;
@@ -256,7 +143,7 @@ std::vector<std::array<double, 4>> CurveGenerator::symmetries() const {
 }
 
 // ----------------------------------------------------------------------
-//  Numerical check: tangents perpendicular at every crossing?
+//  Numerical check: is the angle at every crossing the wanted one?
 // ----------------------------------------------------------------------
 OrthoCheck CurveGenerator::checkOrthogonality(const std::vector<Polyline>& fam, const std::vector<Polyline>& traj) const {
     // Tangent of a polyline at the point a fraction t along segment i.
@@ -319,7 +206,7 @@ OrthoCheck CurveGenerator::checkOrthogonality(const std::vector<Polyline>& fam, 
     struct Hit { double cosv, grad, fc; bool coarse; double x = 0, y = 0, ux = 0, uy = 0; };
     std::vector<Hit> hits;
     std::vector<int> stamp(famSegs.size(), -1);
-    int trajSegId = 0;
+    int trajSegId = 0, otherBranch = 0;
     for (const Polyline& p : traj)
         for (size_t i = 0; i + 1 < p.size(); ++i, ++trajSegId) {
             double ax = p.x(i), ay = p.y(i), bx = p.x(i + 1), by = p.y(i + 1);
@@ -338,30 +225,30 @@ OrthoCheck CurveGenerator::checkOrthogonality(const std::vector<Polyline>& fam, 
                         double t = ((f.x(j) - ax) * sy - (f.y(j) - ay) * sx) / den;
                         double u = ((f.x(j) - ax) * ry - (f.y(j) - ay) * rx) / den;
                         if (t < 0 || t >= 1 || u < 0 || u >= 1) continue;
-                        // Trajectory tangent: measured from the RK4 points (numerical).
-                        // Family tangent: exact, from the family's own equation with its own c,
-                        //   tangent = (Fy, -Fx)  because  Fx dx + Fy dy = 0 along the curve.
-                        double tx1, ty1, b1, b2 = 0, tx2, ty2;
+                        // Trajectory tangent: measured from the traced points (numerical).
+                        // Family tangent: exact, from the family's own equation with its own c.
+                        double tx1, ty1, b1, tx2, ty2;
                         tangent(p, i, t, tx1, ty1, b1);
                         double px = ax + t * rx, py = ay + t * ry;
-                        if (!p.cs.empty()) {
-                            // Non-linear family: several members may pass through one point.
+                        Local on{f.c, f.at.empty() ? NAN : f.at[u < 0.5 ? j : j + 1].t};
+                        if (!p.at.empty()) {
+                            // Several members may pass through one point.
                             // Only the member the trajectory follows (same c) is tested.
-                            double ct = p.cs[i];
-                            if (std::fabs(ct - f.c) > 0.05 * (1 + std::fabs(f.c))) continue;
+                            double ct = p.at[i].c;
+                            if (std::fabs(ct - f.c) > 0.05 * (1 + std::fabs(f.c))) { ++otherBranch; continue; }
+                            if (fa_.parametric) { on = p.at[t < 0.5 ? i : i + 1]; on.c = f.c; fa_.locateOn(px, py, on); }
                         }
-                        if (!fa_.familyDirection(px, py, f.c, tx2, ty2)) { hits.push_back({1, 0, 0, false}); continue; }
-                        double cosv = std::fabs(tx1 * tx2 + ty1 * ty2) / std::hypot(tx1, ty1);
-                        Env env(px, py, f.c);
-#ifdef OT_DEBUG
-                        if (cosv > 0.04) std::fprintf(stderr, "cos=%.3f at (%.3f,%.3f) c=%g bend %.3f fc=%g\n", cosv, px, py, f.c, b1, fa_.Fc->eval(Env(px, py, f.c)));
-#endif
-                        hits.push_back({cosv, std::hypot(fa_.Fx->eval(env), fa_.Fy->eval(env)), std::fabs(fa_.Fc->eval(env)),
-                                        b1 > 0.15 || b2 > 0.15, px, py, tx2, ty2});
+                        if (!fa_.familyDirection(px, py, on, tx2, ty2)) { hits.push_back({1, 0, 0, false}); continue; }
+                        // how far the measured angle is from the wanted one: |sin(difference)|, which is |cos| for 90 degrees
+                        double wx, wy;
+                        fa_.turn(tx2, ty2, wx, wy);
+                        double off = std::fabs(tx1 * wy - ty1 * wx) / std::hypot(tx1, ty1);
+                        hits.push_back({off, fa_.steepness(px, py, on), std::fabs(fa_.changeWithC(px, py, on)), b1 > 0.15, px, py, tx2, ty2});
                     }
         }
 
     OrthoCheck r;
+    r.otherBranch = otherBranch;
     if (hits.empty()) return r;
     auto median = [&](double Hit::*field) {
         std::vector<double> v;
@@ -372,9 +259,14 @@ OrthoCheck CurveGenerator::checkOrthogonality(const std::vector<Polyline>& fam, 
     // Typical size of |dF/dc| over the whole view (not only at the crossings).
     std::vector<double> fcSample;
     for (int k = 1; k <= 200 && !fam.empty(); ++k) {
-        Env env(view_.xmin + halton(k, 2) * view_.width(), view_.ymin + halton(k, 3) * view_.height(),
-                fam[k % fam.size()].c);
-        double v = std::fabs(fa_.Fc->eval(env));
+        const Polyline& f = fam[k % fam.size()];
+        double sx = view_.xmin + halton(k, 2) * view_.width(), sy = view_.ymin + halton(k, 3) * view_.height();
+        Local at{f.c, NAN};
+        if (fa_.parametric) {  // only the points of the curves have a known t
+            size_t i = static_cast<size_t>(halton(k, 2) * f.size());
+            sx = f.x(i); sy = f.y(i); at = f.at[i];
+        }
+        double v = std::fabs(fa_.changeWithC(sx, sy, at));
         if (std::isfinite(v)) fcSample.push_back(v);
     }
     std::sort(fcSample.begin(), fcSample.end());
